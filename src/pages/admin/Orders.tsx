@@ -22,6 +22,7 @@ export default function Orders() {
   const [paidF, setPaidF] = useState('');
   const [methodF, setMethodF] = useState('');
   const [searchF, setSearchF] = useState('');
+  const [viewReceiptUrl, setViewReceiptUrl] = useState<string | null>(null);
 
   // Date Filtering states
   const [dateFrom, setDateFrom] = useState('');
@@ -528,6 +529,15 @@ export default function Orders() {
                         <span className="text-[10.5px] text-brand-green font-bold mt-1">
                           Paid: {new Date(o.paidDate).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}
                         </span>
+                      )}
+                      {o.paymentScreenshotUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setViewReceiptUrl(o.paymentScreenshotUrl || null)}
+                          className="mt-1.5 text-xs font-bold text-brand-blue bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-lg border border-blue-200 transition-colors flex items-center gap-1 w-fit shadow-xs"
+                        >
+                          <span>🧾 View Receipt</span>
+                        </button>
                       )}
                     </div>
                   </td>
@@ -1076,6 +1086,28 @@ export default function Orders() {
                 </div>
               </div>
 
+              {editOrder.paymentScreenshotUrl && (
+                <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200">
+                  <label className="block text-xs font-bold text-slate-700 mb-2 uppercase tracking-wider">Payment Receipt / Screenshot</label>
+                  <a href={editOrder.paymentScreenshotUrl} target="_blank" rel="noreferrer" className="block group">
+                    <img src={editOrder.paymentScreenshotUrl} alt="Payment Receipt" className="w-full h-36 object-cover rounded-xl border border-slate-300 group-hover:opacity-95 shadow-xs" />
+                    <div className="text-[11px] text-brand-blue font-semibold text-center mt-1">Click to view full image ↗</div>
+                  </a>
+                  {!ePaid && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEPaid(true);
+                        setEPaidDate(new Date().toISOString().split('T')[0]);
+                      }}
+                      className="mt-3 w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-xs transition-colors"
+                    >
+                      ✓ Confirm & Mark Payment as Paid
+                    </button>
+                  )}
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">Payment status</label>
                 <div className="relative">
@@ -1135,6 +1167,31 @@ export default function Orders() {
                 className="w-full rounded-full py-3 bg-[#bce4f4] hover:bg-[#a9d9ee] text-[#05445e] font-black tracking-wider hover:shadow-md transition-all"
               >
                 save changes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {viewReceiptUrl && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-3xl p-6 max-w-lg w-full shadow-2xl relative animate-in fade-in zoom-in duration-200">
+            <button 
+              className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 font-bold transition-all hover:bg-slate-100" 
+              onClick={() => setViewReceiptUrl(null)}
+            >
+              ×
+            </button>
+            <h3 className="font-heading text-xl font-bold mb-4 text-brand-dark">Payment Receipt Verification</h3>
+            <div className="mb-4 bg-slate-50 p-3 rounded-2xl border border-brand-border flex items-center justify-center">
+              <img src={viewReceiptUrl} alt="Payment Receipt" className="max-h-[70vh] object-contain rounded-xl shadow-sm" />
+            </div>
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setViewReceiptUrl(null)}
+                className="btn btn-secondary px-6"
+              >
+                Close
               </button>
             </div>
           </div>

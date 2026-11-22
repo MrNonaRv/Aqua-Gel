@@ -52,6 +52,7 @@ export interface Order {
   deliveryNotes?: string;
   paidDate?: number;
   claimedAt?: number;
+  paymentScreenshotUrl?: string;
 }
 
 export interface Subscription {

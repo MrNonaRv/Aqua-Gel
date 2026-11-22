@@ -47,6 +47,7 @@ export default function CustomerPortal() {
   const [qty, setQty] = useState(1);
   const [method, setMethod] = useState<'delivery' | 'pickup'>('delivery');
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'gcash'>('cash');
+  const [paymentScreenshotUrl, setPaymentScreenshotUrl] = useState('');
   const [referenceNumber, setReferenceNumber] = useState('');
   const [address, setAddress] = useState(customer?.address || '');
   const [deliveryNotes, setDeliveryNotes] = useState('');
@@ -216,72 +217,8 @@ export default function CustomerPortal() {
 
     const orderId = 'o' + Date.now();
 
-    if (paymentMethod === 'gcash') {
-      setIsProcessingPayment(true);
-      try {
-        // Create pending unpaid order first
-        const newOrder = {
-          id: orderId,
-          customerId: session!.id,
-          customerName: session!.name,
-          type: selectedType,
-          qty,
-          method,
-          paymentMethod,
-          status: 'Pending' as const,
-          total,
-          paid: false,
-          date: Date.now(),
-          personnel: null,
-          address: method === 'delivery' ? address : null,
-          containerReturn: false
-        };
-
-        setOrders(prev => [newOrder, ...prev]);
-        setInventory({ ...inventory, [selectedType]: inventory[selectedType] - qty });
-        if (customer) {
-          setCustomers(customers.map(c => c.id === customer.id ? { ...c, unpaid: c.unpaid + total } : c));
-        }
-
-        // Call backend to create PayMongo checkout session
-        const response = await fetch('/api/paymongo/create-checkout', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            amount: total,
-            description: `Refilling Order - ${qty}x ${selectedType} gallon(s)`,
-            orderId: orderId,
-          }),
-        });
-
-        const data = await response.json();
-        
-        if (data.checkoutUrl) {
-          // Save the checkout URL to the order so it can be resumed
-          setOrders(prev => prev.map(o => o.id === orderId ? { ...o, checkoutUrl: data.checkoutUrl } : o));
-
-          window.location.href = data.checkoutUrl;
-          setTab('myorders');
-          return;
-        } else {
-          alert('Failed to initialize payment gateway: ' + (data.error || 'Unknown error'));
-          // Revert order if gateway fails
-          setOrders(prev => prev.filter(o => o.id !== orderId));
-          setInventory({ ...inventory, [selectedType]: inventory[selectedType] + qty });
-          if (customer) setCustomers(customers.map(c => c.id === customer.id ? { ...c, unpaid: Math.max(0, c.unpaid - total) } : c));
-        }
-      } catch (err) {
-        console.error(err);
-        alert('Network error. Please try again.');
-        // Revert order
-        setOrders(prev => prev.filter(o => o.id !== orderId));
-        setInventory({ ...inventory, [selectedType]: inventory[selectedType] + qty });
-        if (customer) setCustomers(customers.map(c => c.id === customer.id ? { ...c, unpaid: Math.max(0, c.unpaid - total) } : c));
-      } finally {
-        setIsProcessingPayment(false);
-      }
+    if (paymentMethod === 'gcash' && !paymentScreenshotUrl) {
+      alert('Please upload your GCash payment receipt screenshot to verify your payment.');
       return;
     }
 
@@ -303,7 +240,8 @@ export default function CustomerPortal() {
       personnel: null,
       address: method === 'delivery' ? address : null,
       containerReturn: false,
-      deliveryNotes: deliveryNotes.trim() || undefined
+      deliveryNotes: deliveryNotes.trim() || undefined,
+      paymentScreenshotUrl: paymentMethod === 'gcash' ? paymentScreenshotUrl : undefined
     };
 
     setOrders(prev => [newOrder, ...prev]);
@@ -350,12 +288,13 @@ export default function CustomerPortal() {
       setSubscriptions([newSub, ...subscriptions]);
       setOrderSuccess(successMsg);
     } else {
-      setOrderSuccess(`✅ Order placed successfully! Total: ₱${formatCurrency(total)}. Status: Pending.`);
+      setOrderSuccess(`✅ Order placed successfully! Total: ₱${formatCurrency(total)}. Status: Pending Verification.`);
     }
 
     setQty(1);
     setReferenceNumber('');
     setDeliveryNotes('');
+    setPaymentScreenshotUrl('');
     setIsSubscription(false);
     setTimeout(() => setOrderSuccess(''), 5000);
   };
@@ -875,17 +814,57 @@ export default function CustomerPortal() {
                         exit={{ opacity: 0, height: 0, marginTop: 0 }}
                         className="mb-8 overflow-hidden"
                       >
-                        <div className="bg-[#e8f3ff] border-2 border-[#0a6ed1]/30 rounded-2xl p-5 mb-4">
-                          <div className="flex items-start gap-4">
-                          <div className="w-12 h-12 bg-white rounded-xl shadow-sm flex items-center justify-center shrink-0 text-2xl">🔒</div>
+                        <div className="bg-[#e8f3ff] border-2 border-[#0a6ed1]/30 rounded-2xl p-5 mb-4 space-y-4">
+                          <div className="flex items-start gap-3">
+                            <div className="w-10 h-10 bg-white rounded-xl shadow-xs flex items-center justify-center shrink-0 text-xl">📱</div>
+                            <div>
+                              <h4 className="font-bold text-brand-dark mb-0.5">GCash Direct Payment & Verification</h4>
+                              <p className="text-xs text-brand-gray">Scan the QR code below or send payment to the GCash number, then upload your payment screenshot/receipt for admin confirmation.</p>
+                            </div>
+                          </div>
+
+                          <div className="bg-white p-4 rounded-2xl border border-brand-border flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+                            {settings.qrCodeUrl ? (
+                              <img src={settings.qrCodeUrl} alt="GCash QR" className="w-32 h-32 object-contain rounded-xl border border-brand-border p-2 bg-slate-50 shrink-0" />
+                            ) : (
+                              <div className="w-32 h-32 rounded-xl bg-slate-100 flex items-center justify-center text-xs text-brand-gray shrink-0 font-medium p-2 text-center">
+                                No QR code uploaded by admin yet.
+                              </div>
+                            )}
+                            <div className="space-y-1 text-xs">
+                              <div><strong>Account Name:</strong> {settings.gcashName || 'Aqua Gel Water Station'}</div>
+                              <div><strong>GCash Number:</strong> <span className="font-bold text-brand-blue">{settings.gcashNumber || '09171234567'}</span></div>
+                              <div className="text-[11px] text-brand-gray pt-1">Amount to Pay: <strong className="text-brand-dark">₱{formatCurrency(total)}</strong></div>
+                            </div>
+                          </div>
+
                           <div>
-                            <h4 className="font-bold text-brand-dark mb-1">Secure Payment via GCash</h4>
-                            <p className="text-sm text-brand-gray">You will be redirected to our secure payment gateway to complete your GCash payment.</p>
+                            <label className="block text-xs font-bold text-brand-dark uppercase tracking-wider mb-2">Upload Payment Receipt Screenshot <span className="text-red-500">*</span></label>
+                            {paymentScreenshotUrl && (
+                              <div className="mb-2">
+                                <img src={paymentScreenshotUrl} alt="Receipt Preview" className="w-24 h-24 object-cover rounded-xl border border-brand-border shadow-xs" />
+                              </div>
+                            )}
+                            <input 
+                              type="file" 
+                              accept="image/*"
+                              className="form-control text-xs py-2 w-full bg-white file:mr-3 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-brand-blue/10 file:text-brand-blue hover:file:bg-brand-blue/20"
+                              onChange={e => {
+                                const file = e.target.files?.[0];
+                                if (file) {
+                                  const reader = new FileReader();
+                                  reader.onloadend = () => {
+                                    setPaymentScreenshotUrl(reader.result as string);
+                                  };
+                                  reader.readAsDataURL(file);
+                                }
+                              }}
+                            />
+                            <div className="text-[11px] text-brand-gray mt-1">Attach a clear screenshot of your GCash transaction confirmation receipt.</div>
                           </div>
                         </div>
-                      </div>
-                    </motion.div>
-                  )}
+                      </motion.div>
+                    )}
                 </AnimatePresence>
                 </div>
               </div>
