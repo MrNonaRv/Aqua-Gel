@@ -943,5 +943,8 @@ export const SEED_STOCKLOG: { msg: string; time: number }[] = [];
 export const SEED_SETTINGS: Settings = {
   "gcashName": "Aqua Gel Station",
   "gcashNumber": "09454339675",
-  "qrCodeUrl": ""
+  "qrCodeUrl": "",
+  "hotline": "0917-123-4567",
+  "email": "aquagel.station@gmail.com",
+  "address": "Aqua Gel Water Station, Main Highway Corner Waterway St."
 };

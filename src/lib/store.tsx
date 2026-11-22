@@ -88,6 +88,9 @@ export interface Settings {
   gcashName: string;
   gcashNumber: string;
   qrCodeUrl: string;
+  hotline?: string;
+  email?: string;
+  address?: string;
 }
 
 interface StoreContextType {

@@ -1332,10 +1332,10 @@ export default function CustomerPortal() {
                   <div className="mt-6 pt-6 border-t border-white/20 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
                     <div>
                       <div className="text-xs uppercase font-bold text-white/70 tracking-wider">Official Support Email</div>
-                      <div className="font-bold text-lg mt-0.5">aquagel.station@gmail.com</div>
+                      <div className="font-bold text-lg mt-0.5">{settings.email || 'aquagel.station@gmail.com'}</div>
                     </div>
                     <a
-                      href={`mailto:aquagel.station@gmail.com?subject=AquaGel%20Support%20Request%20-%20${encodeURIComponent(customer.name)}&body=Hello%20Aqua%20Gel%20Support%20Team,%0D%0A%0D%0AMy%20Order%20ID:%20%0D%0AMy%20Account%20Name:%20${encodeURIComponent(customer.name)}%0D%0AContact%20Number:%20${encodeURIComponent(customer.phone || '')}%0D%0A%0D%0AIssue%20/%20Concern:%0D%0A`}
+                      href={`mailto:${settings.email || 'aquagel.station@gmail.com'}?subject=AquaGel%20Support%20Request%20-%20${encodeURIComponent(customer.name)}&body=Hello%20Aqua%20Gel%20Support%20Team,%0D%0A%0D%0AMy%20Order%20ID:%20%0D%0AMy%20Account%20Name:%20${encodeURIComponent(customer.name)}%0D%0AContact%20Number:%20${encodeURIComponent(customer.phone || '')}%0D%0A%0D%0AIssue%20/%20Concern:%0D%0A`}
                       className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-white text-[#0a6ed1] font-black text-sm hover:bg-slate-50 active:scale-95 transition-all shadow-md hover:shadow-lg"
                     >
                       <Mail size={18} /> Send Support Email
@@ -1378,12 +1378,12 @@ export default function CustomerPortal() {
                     </div>
                     <div className="p-4 rounded-2xl bg-[#f4f7fb]">
                       <div className="text-xs font-bold text-brand-gray uppercase tracking-wider mb-1">Hotline / Phone</div>
-                      <div className="font-bold text-brand-dark">+63 912 345 6789</div>
+                      <div className="font-bold text-brand-dark">{settings.hotline || '+63 912 345 6789'}</div>
                       <div className="text-brand-gray text-xs mt-0.5">Direct station dispatch contact</div>
                     </div>
                     <div className="p-4 rounded-2xl bg-[#f4f7fb] sm:col-span-2">
                       <div className="text-xs font-bold text-brand-gray uppercase tracking-wider mb-1">Refilling Station Address</div>
-                      <div className="font-bold text-brand-dark">Aqua Gel Water Station, Main Highway Corner Waterway St.</div>
+                      <div className="font-bold text-brand-dark">{settings.address || 'Aqua Gel Water Station, Main Highway Corner Waterway St.'}</div>
                       <div className="text-brand-gray text-xs mt-0.5">Open for walk-in gallon refilling and empty container exchanges.</div>
                     </div>
                   </div>
@@ -1612,10 +1612,10 @@ export default function CustomerPortal() {
                 <div className="mt-6 pt-6 border-t border-white/20 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
                   <div>
                     <div className="text-xs uppercase font-bold text-white/70 tracking-wider">Official Support Email</div>
-                    <div className="font-bold text-lg mt-0.5">aquagel.station@gmail.com</div>
+                    <div className="font-bold text-lg mt-0.5">{settings.email || 'aquagel.station@gmail.com'}</div>
                   </div>
                   <a
-                    href={`mailto:aquagel.station@gmail.com?subject=AquaGel%20Support%20Request%20-%20${encodeURIComponent(customer?.name || 'Customer')}&body=Hello%20Aqua%20Gel%20Support%20Team,%0D%0A%0D%0AMy%20Order%20ID:%20%0D%0AMy%20Account%20Name:%20${encodeURIComponent(customer?.name || '')}%0D%0AContact%20Number:%20${encodeURIComponent(customer?.phone || '')}%0D%0A%0D%0AIssue%20/%20Concern:%0D%0A`}
+                    href={`mailto:${settings.email || 'aquagel.station@gmail.com'}?subject=AquaGel%20Support%20Request%20-%20${encodeURIComponent(customer?.name || 'Customer')}&body=Hello%20Aqua%20Gel%20Support%20Team,%0D%0A%0D%0AMy%20Order%20ID:%20%0D%0AMy%20Account%20Name:%20${encodeURIComponent(customer?.name || '')}%0D%0AContact%20Number:%20${encodeURIComponent(customer?.phone || '')}%0D%0A%0D%0AIssue%20/%20Concern:%0D%0A`}
                     className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-white text-[#0a6ed1] font-black text-sm hover:bg-slate-50 active:scale-95 transition-all shadow-md hover:shadow-lg"
                   >
                     <Mail size={18} /> Send Support Email
@@ -1658,12 +1658,12 @@ export default function CustomerPortal() {
                   </div>
                   <div className="p-4 rounded-2xl bg-[#f4f7fb]">
                     <div className="text-xs font-bold text-brand-gray uppercase tracking-wider mb-1">Hotline / Phone</div>
-                    <div className="font-bold text-brand-dark">+63 912 345 6789</div>
+                    <div className="font-bold text-brand-dark">{settings.hotline || '+63 912 345 6789'}</div>
                     <div className="text-brand-gray text-xs mt-0.5">Direct station dispatch contact</div>
                   </div>
                   <div className="p-4 rounded-2xl bg-[#f4f7fb] sm:col-span-2">
                     <div className="text-xs font-bold text-brand-gray uppercase tracking-wider mb-1">Refilling Station Address</div>
-                    <div className="font-bold text-brand-dark">Aqua Gel Water Station, Main Highway Corner Waterway St.</div>
+                    <div className="font-bold text-brand-dark">{settings.address || 'Aqua Gel Water Station, Main Highway Corner Waterway St.'}</div>
                     <div className="text-brand-gray text-xs mt-0.5">Open for walk-in gallon refilling and empty container exchanges.</div>
                   </div>
                 </div>

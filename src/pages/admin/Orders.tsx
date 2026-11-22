@@ -102,6 +102,8 @@ export default function Orders() {
   // Walk-in order states
   const [showAddWalkIn, setShowAddWalkIn] = useState(false);
   const [walkInCustomerId, setWalkInCustomerId] = useState('guest');
+  const [walkInCustomerSearch, setWalkInCustomerSearch] = useState('');
+  const [showCustomerDropdown, setShowCustomerDropdown] = useState(false);
   const [walkInGuestName, setWalkInGuestName] = useState('');
   const [walkInType, setWalkInType] = useState<'slim' | 'round'>('slim');
   const [walkInQty, setWalkInQty] = useState(1);
@@ -120,6 +122,8 @@ export default function Orders() {
 
   const handleOpenWalkIn = () => {
     setWalkInCustomerId('guest');
+    setWalkInCustomerSearch('Walk-in Guest (No Account)');
+    setShowCustomerDropdown(false);
     setWalkInGuestName('');
     setWalkInType('slim');
     setWalkInQty(1);
@@ -763,21 +767,52 @@ export default function Orders() {
             
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">customer name</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">Search Customer</label>
                 <div className="relative">
-                  <select 
-                    className="w-full rounded-full border-[2px] border-slate-300 px-5 py-3 text-sm font-semibold text-slate-800 bg-white outline-none focus:border-slate-800 appearance-none shadow-xs"
-                    value={walkInCustomerId} 
-                    onChange={e => setWalkInCustomerId(e.target.value)}
-                  >
-                    <option value="guest">👤 Walk-in Guest (No Account)</option>
-                    {customers.map(c => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-slate-500">
-                    <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
-                  </div>
+                  <input 
+                    type="text"
+                    className="w-full rounded-full border-[2px] border-slate-300 px-5 py-3 text-sm font-semibold text-slate-800 bg-white outline-none focus:border-slate-800 shadow-xs"
+                    placeholder="Type name to search customer..."
+                    value={walkInCustomerSearch}
+                    onChange={e => {
+                      setWalkInCustomerSearch(e.target.value);
+                      setShowCustomerDropdown(true);
+                    }}
+                    onFocus={() => setShowCustomerDropdown(true)}
+                  />
+                  {showCustomerDropdown && (
+                    <div className="absolute z-50 left-0 right-0 mt-1 bg-white border border-slate-300 rounded-2xl shadow-xl max-h-56 overflow-y-auto">
+                      <div 
+                        className="p-3 text-sm font-bold text-brand-blue hover:bg-slate-50 cursor-pointer border-b border-slate-100 flex items-center gap-2"
+                        onClick={() => {
+                          setWalkInCustomerId('guest');
+                          setWalkInCustomerSearch('Walk-in Guest (No Account)');
+                          setShowCustomerDropdown(false);
+                        }}
+                      >
+                        <span>👤 Walk-in Guest (No Account)</span>
+                      </div>
+                      {customers
+                        .filter(c => c.name.toLowerCase().includes(walkInCustomerSearch.toLowerCase()) || (c.phone && c.phone.includes(walkInCustomerSearch)))
+                        .map(c => (
+                          <div 
+                            key={c.id}
+                            className="p-3 text-sm font-medium hover:bg-slate-50 cursor-pointer border-b border-slate-100 last:border-0 flex justify-between items-center"
+                            onClick={() => {
+                              setWalkInCustomerId(c.id);
+                              setWalkInCustomerSearch(c.name);
+                              setShowCustomerDropdown(false);
+                            }}
+                          >
+                            <div>
+                              <div className="font-bold text-slate-800">{c.name}</div>
+                              <div className="text-xs text-brand-gray">@{c.username} • {c.phone || 'No phone'}</div>
+                            </div>
+                            {c.isLoyal && <span className="text-xs badge badge-loyal">Loyal</span>}
+                          </div>
+                        ))}
+                    </div>
+                  )}
                 </div>
               </div>
 

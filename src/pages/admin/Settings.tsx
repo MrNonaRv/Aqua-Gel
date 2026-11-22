@@ -12,10 +12,13 @@ export default function Settings() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
-  // GCash Settings State
+  // GCash & About Settings State
   const [gcashName, setGcashName] = useState(settings.gcashName || '');
   const [gcashNumber, setGcashNumber] = useState(settings.gcashNumber || '');
   const [qrCodeUrl, setQrCodeUrl] = useState(settings.qrCodeUrl || '');
+  const [hotline, setHotline] = useState(settings.hotline || '');
+  const [email, setEmail] = useState(settings.email || '');
+  const [address, setAddress] = useState(settings.address || '');
   const [settingsMessage, setSettingsMessage] = useState<string | null>(null);
 
   const handleUpdatePassword = async () => {
@@ -54,9 +57,12 @@ export default function Settings() {
       ...settings,
       gcashName,
       gcashNumber,
-      qrCodeUrl
+      qrCodeUrl,
+      hotline,
+      email,
+      address
     });
-    setSettingsMessage('GCash settings updated successfully!');
+    setSettingsMessage('Store and GCash settings updated successfully!');
     setTimeout(() => setSettingsMessage(null), 4000);
   };
 
@@ -119,11 +125,45 @@ export default function Settings() {
               />
             </div>
 
+            <div className="pt-4 border-t border-brand-border space-y-4">
+              <h3 className="font-bold text-brand-dark text-base">Store About & Contact Information</h3>
+              <div>
+                <label className="block text-sm font-bold text-brand-dark mb-1">Hotline Number / Phone</label>
+                <input 
+                  type="text" 
+                  value={hotline} 
+                  onChange={(e) => setHotline(e.target.value)} 
+                  placeholder="e.g. 0917-123-4567" 
+                  className="w-full p-3 rounded-xl border border-brand-border" 
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-bold text-brand-dark mb-1">Support Email</label>
+                <input 
+                  type="email" 
+                  value={email} 
+                  onChange={(e) => setEmail(e.target.value)} 
+                  placeholder="e.g. aquagel.station@gmail.com" 
+                  className="w-full p-3 rounded-xl border border-brand-border" 
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-bold text-brand-dark mb-1">Station Address</label>
+                <input 
+                  type="text" 
+                  value={address} 
+                  onChange={(e) => setAddress(e.target.value)} 
+                  placeholder="e.g. Aqua Gel Water Station, Main Highway" 
+                  className="w-full p-3 rounded-xl border border-brand-border" 
+                />
+              </div>
+            </div>
+
             <button 
               onClick={handleSaveSettings}
-              className="w-full bg-[#0a6ed1] text-white font-bold py-3 rounded-xl hover:bg-[#085ab3] transition-colors shadow-sm"
+              className="w-full bg-[#0a6ed1] text-white font-bold py-3 rounded-xl hover:bg-[#085ab3] transition-colors shadow-sm mt-4"
             >
-              Save GCash Settings
+              Save Store & GCash Settings
             </button>
 
             {settingsMessage && (
