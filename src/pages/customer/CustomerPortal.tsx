@@ -48,6 +48,7 @@ export default function CustomerPortal() {
   const [method, setMethod] = useState<'delivery' | 'pickup'>('delivery');
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'gcash'>('cash');
   const [paymentScreenshotUrl, setPaymentScreenshotUrl] = useState('');
+  const [showGcashModal, setShowGcashModal] = useState(false);
   const [referenceNumber, setReferenceNumber] = useState('');
   const [address, setAddress] = useState(customer?.address || '');
   const [deliveryNotes, setDeliveryNotes] = useState('');
@@ -218,7 +219,7 @@ export default function CustomerPortal() {
     const orderId = 'o' + Date.now();
 
     if (paymentMethod === 'gcash' && !paymentScreenshotUrl) {
-      alert('Please upload your GCash payment receipt screenshot to verify your payment.');
+      setShowGcashModal(true);
       return;
     }
 
@@ -814,54 +815,34 @@ export default function CustomerPortal() {
                         exit={{ opacity: 0, height: 0, marginTop: 0 }}
                         className="mb-8 overflow-hidden"
                       >
-                        <div className="bg-[#e8f3ff] border-2 border-[#0a6ed1]/30 rounded-2xl p-5 mb-4 space-y-4">
-                          <div className="flex items-start gap-3">
-                            <div className="w-10 h-10 bg-white rounded-xl shadow-xs flex items-center justify-center shrink-0 text-xl">📱</div>
+                        <div className="bg-[#e8f3ff] border-2 border-[#0a6ed1]/30 rounded-2xl p-5 mb-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+                          <div className="flex items-center gap-3 text-center sm:text-left">
+                            <div className="w-12 h-12 bg-white rounded-xl shadow-xs flex items-center justify-center shrink-0 text-2xl">📱</div>
                             <div>
-                              <h4 className="font-bold text-brand-dark mb-0.5">GCash Direct Payment & Verification</h4>
-                              <p className="text-xs text-brand-gray">Scan the QR code below or send payment to the GCash number, then upload your payment screenshot/receipt for admin confirmation.</p>
+                              <h4 className="font-bold text-brand-dark mb-0.5">GCash Payment Selected</h4>
+                              <p className="text-xs text-brand-gray">When you click "Place Order", the QR code & receipt upload/camera capture window will appear.</p>
                             </div>
                           </div>
-
-                          <div className="bg-white p-4 rounded-2xl border border-brand-border flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
-                            {settings.qrCodeUrl ? (
-                              <img src={settings.qrCodeUrl} alt="GCash QR" className="w-32 h-32 object-contain rounded-xl border border-brand-border p-2 bg-slate-50 shrink-0" />
-                            ) : (
-                              <div className="w-32 h-32 rounded-xl bg-slate-100 flex items-center justify-center text-xs text-brand-gray shrink-0 font-medium p-2 text-center">
-                                No QR code uploaded by admin yet.
-                              </div>
-                            )}
-                            <div className="space-y-1 text-xs">
-                              <div><strong>Account Name:</strong> {settings.gcashName || 'Aqua Gel Water Station'}</div>
-                              <div><strong>GCash Number:</strong> <span className="font-bold text-brand-blue">{settings.gcashNumber || '09171234567'}</span></div>
-                              <div className="text-[11px] text-brand-gray pt-1">Amount to Pay: <strong className="text-brand-dark">₱{formatCurrency(total)}</strong></div>
+                          {paymentScreenshotUrl ? (
+                            <div className="flex items-center gap-2">
+                              <span className="badge badge-paid text-xs py-1.5 px-3">✓ Receipt Attached</span>
+                              <button
+                                type="button"
+                                onClick={() => setShowGcashModal(true)}
+                                className="btn btn-sm btn-secondary text-xs"
+                              >
+                                Change
+                              </button>
                             </div>
-                          </div>
-
-                          <div>
-                            <label className="block text-xs font-bold text-brand-dark uppercase tracking-wider mb-2">Upload Payment Receipt Screenshot <span className="text-red-500">*</span></label>
-                            {paymentScreenshotUrl && (
-                              <div className="mb-2">
-                                <img src={paymentScreenshotUrl} alt="Receipt Preview" className="w-24 h-24 object-cover rounded-xl border border-brand-border shadow-xs" />
-                              </div>
-                            )}
-                            <input 
-                              type="file" 
-                              accept="image/*"
-                              className="form-control text-xs py-2 w-full bg-white file:mr-3 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-brand-blue/10 file:text-brand-blue hover:file:bg-brand-blue/20"
-                              onChange={e => {
-                                const file = e.target.files?.[0];
-                                if (file) {
-                                  const reader = new FileReader();
-                                  reader.onloadend = () => {
-                                    setPaymentScreenshotUrl(reader.result as string);
-                                  };
-                                  reader.readAsDataURL(file);
-                                }
-                              }}
-                            />
-                            <div className="text-[11px] text-brand-gray mt-1">Attach a clear screenshot of your GCash transaction confirmation receipt.</div>
-                          </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setShowGcashModal(true)}
+                              className="btn btn-sm btn-primary whitespace-nowrap text-xs py-2.5 px-5 shadow-xs"
+                            >
+                              Show QR & Upload Receipt →
+                            </button>
+                          )}
                         </div>
                       </motion.div>
                     )}
@@ -1874,6 +1855,143 @@ export default function CustomerPortal() {
               className="w-full py-2.5 text-xs text-brand-gray hover:text-brand-dark font-semibold transition-colors"
             >
               Cancel
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {/* GCash Payment & QR Verification Modal */}
+    {showGcashModal && (
+      <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 overflow-y-auto">
+        <div className="bg-white rounded-3xl border border-brand-border p-6 sm:p-8 max-w-lg w-full shadow-2xl animate-in fade-in zoom-in duration-200 my-8">
+          <div className="flex justify-between items-center mb-4">
+            <div className="flex items-center gap-2">
+              <span className="text-2xl">📱</span>
+              <h3 className="font-heading text-xl font-black text-brand-dark">GCash Payment & Verification</h3>
+            </div>
+            <button 
+              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 font-bold transition-colors"
+              onClick={() => setShowGcashModal(false)}
+            >
+              ×
+            </button>
+          </div>
+
+          <p className="text-xs text-brand-gray mb-6 leading-relaxed">
+            Please scan the large QR code below using your GCash app or send the exact amount to the GCash number. Once paid, upload or take a photo of your payment receipt screenshot.
+          </p>
+
+          {/* Details & Large Scannable QR Code */}
+          <div className="bg-[#f4f7fb] p-5 rounded-2xl border border-brand-border mb-6 text-center space-y-4">
+            {settings.qrCodeUrl ? (
+              <div className="bg-white p-4 rounded-2xl border border-brand-border shadow-xs inline-block mx-auto">
+                <img src={settings.qrCodeUrl} alt="GCash QR Code" className="w-64 h-64 sm:w-72 sm:h-72 object-contain mx-auto rounded-xl" />
+              </div>
+            ) : (
+              <div className="bg-amber-50 border border-amber-200 text-amber-800 p-6 rounded-2xl text-xs font-semibold">
+                ⚠️ No QR code uploaded by admin yet. Please send payment to the number below.
+              </div>
+            )}
+
+            <div className="bg-white p-4 rounded-xl border border-brand-border text-left space-y-1.5 text-xs sm:text-sm">
+              <div className="flex justify-between">
+                <span className="text-brand-gray">Account Name:</span>
+                <span className="font-bold text-brand-dark">{settings.gcashName || 'Aqua Gel Water Station'}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-brand-gray">GCash Number:</span>
+                <span className="font-bold text-brand-blue font-mono text-sm">{settings.gcashNumber || '09171234567'}</span>
+              </div>
+              <div className="flex justify-between pt-2 border-t border-brand-border font-black text-base text-brand-dark">
+                <span>Amount to Pay:</span>
+                <span className="text-[#0a6ed1]">₱{formatCurrency(total)}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Upload or Take Photo Section */}
+          <div className="space-y-3 mb-6">
+            <label className="block text-xs font-bold text-brand-dark uppercase tracking-wider">
+              Attach Payment Receipt / Screenshot <span className="text-red-500">*</span>
+            </label>
+
+            {paymentScreenshotUrl && (
+              <div className="relative w-fit mx-auto mb-2">
+                <img src={paymentScreenshotUrl} alt="Receipt Preview" className="w-32 h-32 object-cover rounded-2xl border-2 border-brand-blue shadow-md" />
+                <button
+                  type="button"
+                  onClick={() => setPaymentScreenshotUrl('')}
+                  className="absolute -top-2 -right-2 bg-red-600 text-white rounded-full w-6 h-6 text-xs font-bold flex items-center justify-center shadow-md hover:bg-red-700 transition-colors"
+                >
+                  ×
+                </button>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Upload from file */}
+              <label className="flex items-center justify-center gap-2 p-3 bg-white border-2 border-dashed border-brand-border hover:border-brand-blue rounded-2xl cursor-pointer text-xs font-bold text-brand-dark transition-colors shadow-xs">
+                <span>📁 Upload File / Screenshot</span>
+                <input 
+                  type="file" 
+                  accept="image/*"
+                  className="hidden"
+                  onChange={e => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      const reader = new FileReader();
+                      reader.onloadend = () => {
+                        setPaymentScreenshotUrl(reader.result as string);
+                      };
+                      reader.readAsDataURL(file);
+                    }
+                  }}
+                />
+              </label>
+
+              {/* Take Photo with Camera */}
+              <label className="flex items-center justify-center gap-2 p-3 bg-white border-2 border-dashed border-brand-border hover:border-brand-blue rounded-2xl cursor-pointer text-xs font-bold text-brand-dark transition-colors shadow-xs">
+                <span>📸 Take Photo (Camera)</span>
+                <input 
+                  type="file" 
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={e => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      const reader = new FileReader();
+                      reader.onloadend = () => {
+                        setPaymentScreenshotUrl(reader.result as string);
+                      };
+                      reader.readAsDataURL(file);
+                    }
+                  }}
+                />
+              </label>
+            </div>
+            <div className="text-[11px] text-brand-gray text-center">Upload or capture your GCash transaction confirmation receipt.</div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => setShowGcashModal(false)}
+              className="w-full py-3.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors"
+            >
+              Back / Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!paymentScreenshotUrl || isProcessingPayment}
+              onClick={() => {
+                setShowGcashModal(false);
+                placeOrder();
+              }}
+              className="w-full py-3.5 rounded-full bg-[#0a6ed1] hover:bg-[#085ab3] text-white font-black text-xs shadow-md hover:shadow-lg disabled:opacity-50 transition-all"
+            >
+              Confirm & Submit Order →
             </button>
           </div>
         </div>
