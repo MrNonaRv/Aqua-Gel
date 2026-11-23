@@ -174,23 +174,7 @@ export default function Settings() {
           </div>
         </div>
 
-        {/* Existing Payment Gateway Card */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-brand-border">
-          <h2 className="text-xl font-bold text-brand-dark mb-6 flex items-center gap-2">
-            <span className="text-2xl">💳</span> Payment Gateway Integration
-          </h2>
-          
-          <div className="space-y-5 bg-brand-blue/5 p-5 rounded-2xl border border-brand-blue/20">
-            <h3 className="font-bold text-brand-dark flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-brand-green"></div>
-              PayMongo Active
-            </h3>
-            <p className="text-sm text-brand-gray">
-              Your store is currently connected to PayMongo for GCash processing. 
-              Customers will be redirected to the secure PayMongo checkout page to complete their payments.
-            </p>
-          </div>
-        </div>
+
 
         {/* Password Security Card */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-brand-border">
