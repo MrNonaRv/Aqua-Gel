@@ -8,10 +8,64 @@ export default function Inventory() {
 
   const [slimPrice, setSlimPrice] = useState(inventory.priceSlim.toString());
   const [roundPrice, setRoundPrice] = useState(inventory.priceRound.toString());
-  const [slimDiscount, setSlimDiscount] = useState(inventory.discountSlim?.toString() || '');
-  const [slimDiscountExp, setSlimDiscountExp] = useState(inventory.discountSlimValidUntil ? new Date(inventory.discountSlimValidUntil).toISOString().split('T')[0] : '');
-  const [roundDiscount, setRoundDiscount] = useState(inventory.discountRound?.toString() || '');
-  const [roundDiscountExp, setRoundDiscountExp] = useState(inventory.discountRoundValidUntil ? new Date(inventory.discountRoundValidUntil).toISOString().split('T')[0] : '');
+
+  // Slim Gallons Promotional Discount State
+  const [slimDiscountType, setSlimDiscountType] = useState<'percentage' | 'flat'>(inventory.discountSlimType || 'percentage');
+  const [slimDiscountVal, setSlimDiscountVal] = useState<string>(() => {
+    if (inventory.discountSlimValue !== undefined) {
+      return inventory.discountSlimValue.toString();
+    }
+    if (inventory.discountSlim && inventory.priceSlim > inventory.discountSlim) {
+      if (inventory.discountSlimType === 'flat') {
+        return (inventory.priceSlim - inventory.discountSlim).toFixed(2);
+      }
+      const pct = Math.round(((inventory.priceSlim - inventory.discountSlim) / inventory.priceSlim) * 100);
+      return pct.toString();
+    }
+    return '';
+  });
+  const [slimDiscountExp, setSlimDiscountExp] = useState(
+    inventory.discountSlimValidUntil ? new Date(inventory.discountSlimValidUntil).toISOString().split('T')[0] : ''
+  );
+
+  // Round Gallons Promotional Discount State
+  const [roundDiscountType, setRoundDiscountType] = useState<'percentage' | 'flat'>(inventory.discountRoundType || 'percentage');
+  const [roundDiscountVal, setRoundDiscountVal] = useState<string>(() => {
+    if (inventory.discountRoundValue !== undefined) {
+      return inventory.discountRoundValue.toString();
+    }
+    if (inventory.discountRound && inventory.priceRound > inventory.discountRound) {
+      if (inventory.discountRoundType === 'flat') {
+        return (inventory.priceRound - inventory.discountRound).toFixed(2);
+      }
+      const pct = Math.round(((inventory.priceRound - inventory.discountRound) / inventory.priceRound) * 100);
+      return pct.toString();
+    }
+    return '';
+  });
+  const [roundDiscountExp, setRoundDiscountExp] = useState(
+    inventory.discountRoundValidUntil ? new Date(inventory.discountRoundValidUntil).toISOString().split('T')[0] : ''
+  );
+
+  // Live Calculations for Slim Gallons
+  const slimBase = parseFloat(slimPrice) || inventory.priceSlim;
+  const numSlimDiscount = parseFloat(slimDiscountVal) || 0;
+  const slimDiscountAmount = numSlimDiscount > 0
+    ? slimDiscountType === 'percentage'
+      ? slimBase * (numSlimDiscount / 100)
+      : Math.min(slimBase, numSlimDiscount)
+    : 0;
+  const slimFinalPrice = Number(Math.max(0, slimBase - slimDiscountAmount).toFixed(2));
+
+  // Live Calculations for Round Gallons
+  const roundBase = parseFloat(roundPrice) || inventory.priceRound;
+  const numRoundDiscount = parseFloat(roundDiscountVal) || 0;
+  const roundDiscountAmount = numRoundDiscount > 0
+    ? roundDiscountType === 'percentage'
+      ? roundBase * (numRoundDiscount / 100)
+      : Math.min(roundBase, numRoundDiscount)
+    : 0;
+  const roundFinalPrice = Number(Math.max(0, roundBase - roundDiscountAmount).toFixed(2));
 
   const [slimAdd, setSlimAdd] = useState('');
   const [roundAdd, setRoundAdd] = useState('');
@@ -53,22 +107,26 @@ export default function Inventory() {
     const round = parseFloat(roundPrice);
     if (!slim || !round || slim <= 0 || round <= 0) return;
 
-    const discountS = parseFloat(slimDiscount) || undefined;
-    const discountSExp = slimDiscountExp ? new Date(slimDiscountExp + 'T23:59:59').getTime() : undefined;
-    const discountR = parseFloat(roundDiscount) || undefined;
-    const discountRExp = roundDiscountExp ? new Date(roundDiscountExp + 'T23:59:59').getTime() : undefined;
+    const discountS = numSlimDiscount > 0 ? slimFinalPrice : undefined;
+    const discountSExp = (numSlimDiscount > 0 && slimDiscountExp) ? new Date(slimDiscountExp + 'T23:59:59').getTime() : undefined;
+    const discountR = numRoundDiscount > 0 ? roundFinalPrice : undefined;
+    const discountRExp = (numRoundDiscount > 0 && roundDiscountExp) ? new Date(roundDiscountExp + 'T23:59:59').getTime() : undefined;
 
     setInventory({
       ...inventory,
       priceSlim: slim,
       priceRound: round,
       discountSlim: discountS,
+      discountSlimType: numSlimDiscount > 0 ? slimDiscountType : undefined,
+      discountSlimValue: numSlimDiscount > 0 ? numSlimDiscount : undefined,
       discountSlimValidUntil: discountSExp,
       discountRound: discountR,
+      discountRoundType: numRoundDiscount > 0 ? roundDiscountType : undefined,
+      discountRoundValue: numRoundDiscount > 0 ? numRoundDiscount : undefined,
       discountRoundValidUntil: discountRExp
     });
-    logAction(`Updated pricing & discounts`);
-    showAlert('Pricing and discounts saved!');
+    logAction(`Updated pricing & promotional discounts`);
+    showAlert('Pricing and promotional discounts saved!');
   };
 
   const maxSlim = 100;
@@ -200,13 +258,18 @@ export default function Inventory() {
               Discounts will be visible to customers until their exact expiration date. You can also manually remove them at any time to end promotions early.
             </p>
 
-            <div className="space-y-4 mb-6">
-              <div className="p-4 bg-brand-gray-light rounded-xl border border-brand-border">
+            <div className="space-y-5 mb-6">
+              {/* Slim Gallons Promotional Discount */}
+              <div className="p-4 bg-brand-gray-light rounded-2xl border border-brand-border">
                 <div className="flex justify-between items-center mb-3">
-                  <h3 className="font-bold text-brand-dark">Slim Gallons</h3>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xl">🔵</span>
+                    <h3 className="font-bold text-brand-dark">Slim Gallons</h3>
+                  </div>
                   <button
+                    type="button"
                     onClick={() => {
-                      setSlimDiscount('');
+                      setSlimDiscountVal('');
                       setSlimDiscountExp('');
                     }}
                     className="text-xs font-semibold text-brand-red hover:underline"
@@ -215,24 +278,91 @@ export default function Inventory() {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="form-group !mb-0">
-                    <label className="text-xs">Custom Discount Price (₱)</label>
-                    <input type="number" className="form-control py-1.5" min="0" placeholder="Enter custom discount price" value={slimDiscount} onChange={e => setSlimDiscount(e.target.value)} />
+                {/* Custom Discount Block (matching Image 1) */}
+                <div className="p-3.5 bg-white rounded-2xl border border-slate-200 shadow-xs mb-3">
+                  <div className="flex justify-between items-center mb-2">
+                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Custom Discount</label>
+                    <div className="inline-flex rounded-lg border border-slate-300 p-0.5 bg-slate-50">
+                      <button
+                        type="button"
+                        onClick={() => setSlimDiscountType('percentage')}
+                        className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all ${slimDiscountType === 'percentage' ? 'bg-brand-blue text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+                      >
+                        % Percent
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSlimDiscountType('flat')}
+                        className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all ${slimDiscountType === 'flat' ? 'bg-brand-blue text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+                      >
+                        ₱ Flat
+                      </button>
+                    </div>
                   </div>
-                  <div className="form-group !mb-0">
-                    <label className="text-xs">Valid Until</label>
-                    <input type="date" className="form-control py-1.5" min={new Date().toISOString().split('T')[0]} value={slimDiscountExp} onChange={e => setSlimDiscountExp(e.target.value)} />
+
+                  <div className="flex gap-2 items-center mb-3">
+                    <input
+                      type="number"
+                      min="0"
+                      step={slimDiscountType === 'percentage' ? '1' : '0.5'}
+                      max={slimDiscountType === 'percentage' ? '100' : slimBase}
+                      placeholder={slimDiscountType === 'percentage' ? 'e.g. 5 (for 5%)' : 'e.g. 5 (for ₱5)'}
+                      className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-800 bg-white outline-none focus:border-brand-blue"
+                      value={slimDiscountVal}
+                      onChange={e => setSlimDiscountVal(e.target.value)}
+                    />
+                    {slimDiscountVal && parseFloat(slimDiscountVal) > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSlimDiscountVal('')}
+                        className="text-xs font-bold text-red-500 hover:text-red-700 px-2 py-1"
+                      >
+                        Clear
+                      </button>
+                    )}
                   </div>
+
+                  <div className="space-y-1.5 text-xs font-bold text-slate-700 pt-1 border-t border-slate-100">
+                    <div className="flex justify-between">
+                      <span>Subtotal:</span>
+                      <span>₱{formatCurrency(slimBase)}</span>
+                    </div>
+                    {slimDiscountAmount > 0 && (
+                      <div className="flex justify-between text-brand-green font-bold">
+                        <span>Discount:</span>
+                        <span>-₱{formatCurrency(slimDiscountAmount)} {slimDiscountType === 'percentage' ? `(${slimDiscountVal}%)` : ''}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between pt-1 border-t border-slate-200 text-sm font-black text-slate-900">
+                      <span>Updated Total:</span>
+                      <span className={slimDiscountAmount > 0 ? 'text-[#0a6ed1]' : ''}>₱{formatCurrency(slimFinalPrice)}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="form-group !mb-0">
+                  <label className="text-xs font-bold text-slate-700 mb-1 block">Valid Until</label>
+                  <input 
+                    type="date" 
+                    className="form-control py-1.5 w-full text-xs" 
+                    min={new Date().toISOString().split('T')[0]} 
+                    value={slimDiscountExp} 
+                    onChange={e => setSlimDiscountExp(e.target.value)} 
+                  />
                 </div>
               </div>
 
-              <div className="p-4 bg-brand-gray-light rounded-xl border border-brand-border">
+              {/* Round Gallons Promotional Discount */}
+              <div className="p-4 bg-brand-gray-light rounded-2xl border border-brand-border">
                 <div className="flex justify-between items-center mb-3">
-                  <h3 className="font-bold text-brand-dark">Round Gallons</h3>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xl">🟢</span>
+                    <h3 className="font-bold text-brand-dark">Round Gallons</h3>
+                  </div>
                   <button
+                    type="button"
                     onClick={() => {
-                      setRoundDiscount('');
+                      setRoundDiscountVal('');
                       setRoundDiscountExp('');
                     }}
                     className="text-xs font-semibold text-brand-red hover:underline"
@@ -241,20 +371,82 @@ export default function Inventory() {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="form-group !mb-0">
-                    <label className="text-xs">Custom Discount Price (₱)</label>
-                    <input type="number" className="form-control py-1.5" min="0" placeholder="Enter custom discount price" value={roundDiscount} onChange={e => setRoundDiscount(e.target.value)} />
+                {/* Custom Discount Block (matching Image 1) */}
+                <div className="p-3.5 bg-white rounded-2xl border border-slate-200 shadow-xs mb-3">
+                  <div className="flex justify-between items-center mb-2">
+                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Custom Discount</label>
+                    <div className="inline-flex rounded-lg border border-slate-300 p-0.5 bg-slate-50">
+                      <button
+                        type="button"
+                        onClick={() => setRoundDiscountType('percentage')}
+                        className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all ${roundDiscountType === 'percentage' ? 'bg-brand-blue text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+                      >
+                        % Percent
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRoundDiscountType('flat')}
+                        className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all ${roundDiscountType === 'flat' ? 'bg-brand-blue text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+                      >
+                        ₱ Flat
+                      </button>
+                    </div>
                   </div>
-                  <div className="form-group !mb-0">
-                    <label className="text-xs">Valid Until</label>
-                    <input type="date" className="form-control py-1.5" min={new Date().toISOString().split('T')[0]} value={roundDiscountExp} onChange={e => setRoundDiscountExp(e.target.value)} />
+
+                  <div className="flex gap-2 items-center mb-3">
+                    <input
+                      type="number"
+                      min="0"
+                      step={roundDiscountType === 'percentage' ? '1' : '0.5'}
+                      max={roundDiscountType === 'percentage' ? '100' : roundBase}
+                      placeholder={roundDiscountType === 'percentage' ? 'e.g. 5 (for 5%)' : 'e.g. 5 (for ₱5)'}
+                      className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-800 bg-white outline-none focus:border-brand-blue"
+                      value={roundDiscountVal}
+                      onChange={e => setRoundDiscountVal(e.target.value)}
+                    />
+                    {roundDiscountVal && parseFloat(roundDiscountVal) > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setRoundDiscountVal('')}
+                        className="text-xs font-bold text-red-500 hover:text-red-700 px-2 py-1"
+                      >
+                        Clear
+                      </button>
+                    )}
                   </div>
+
+                  <div className="space-y-1.5 text-xs font-bold text-slate-700 pt-1 border-t border-slate-100">
+                    <div className="flex justify-between">
+                      <span>Subtotal:</span>
+                      <span>₱{formatCurrency(roundBase)}</span>
+                    </div>
+                    {roundDiscountAmount > 0 && (
+                      <div className="flex justify-between text-brand-green font-bold">
+                        <span>Discount:</span>
+                        <span>-₱{formatCurrency(roundDiscountAmount)} {roundDiscountType === 'percentage' ? `(${roundDiscountVal}%)` : ''}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between pt-1 border-t border-slate-200 text-sm font-black text-slate-900">
+                      <span>Updated Total:</span>
+                      <span className={roundDiscountAmount > 0 ? 'text-[#0a6ed1]' : ''}>₱{formatCurrency(roundFinalPrice)}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="form-group !mb-0">
+                  <label className="text-xs font-bold text-slate-700 mb-1 block">Valid Until</label>
+                  <input 
+                    type="date" 
+                    className="form-control py-1.5 w-full text-xs" 
+                    min={new Date().toISOString().split('T')[0]} 
+                    value={roundDiscountExp} 
+                    onChange={e => setRoundDiscountExp(e.target.value)} 
+                  />
                 </div>
               </div>
             </div>
 
-            <button className="btn btn-secondary w-full bg-brand-blue/10 text-brand-blue hover:bg-brand-blue/20" onClick={savePricing}>Save Discounts</button>
+            <button className="btn btn-primary w-full font-bold shadow-md hover:shadow-lg transition-all" onClick={savePricing}>Save Discounts</button>
           </div>
         </div>
 

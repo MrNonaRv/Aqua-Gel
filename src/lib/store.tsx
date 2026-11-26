@@ -80,8 +80,12 @@ export interface Inventory {
   priceSlim: number;
   priceRound: number;
   discountSlim?: number;
+  discountSlimType?: 'percentage' | 'flat';
+  discountSlimValue?: number;
   discountSlimValidUntil?: number;
   discountRound?: number;
+  discountRoundType?: 'percentage' | 'flat';
+  discountRoundValue?: number;
   discountRoundValidUntil?: number;
 }
 

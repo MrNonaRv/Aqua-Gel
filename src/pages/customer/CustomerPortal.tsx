@@ -631,8 +631,15 @@ export default function CustomerPortal() {
                            <div className="text-brand-blue font-black mt-1">
                             {getUnitPrice('slim') < inventory.priceSlim ? (
                               <div className="flex flex-col items-center">
-                                <span className="line-through text-brand-gray text-xs">₱{formatCurrency(inventory.priceSlim)}</span>
-                                <span>₱{formatCurrency(getUnitPrice('slim'))}</span>
+                                <div className="flex items-center gap-1.5 justify-center">
+                                  <span className="line-through text-brand-gray text-xs">₱{formatCurrency(inventory.priceSlim)}</span>
+                                  <span className="bg-red-100 text-red-600 text-[10px] font-black px-1.5 py-0.5 rounded-md">
+                                    {inventory.discountSlimType === 'percentage' && inventory.discountSlimValue
+                                      ? `-${inventory.discountSlimValue}%`
+                                      : `-${Math.round(((inventory.priceSlim - getUnitPrice('slim')) / inventory.priceSlim) * 100)}%`}
+                                  </span>
+                                </div>
+                                <span className="text-base font-black text-[#0a6ed1]">₱{formatCurrency(getUnitPrice('slim'))}</span>
                                 {inventory.discountSlimValidUntil && (
                                   <span className="text-[10px] text-amber-700 font-semibold mt-1 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
                                     Valid until {new Date(inventory.discountSlimValidUntil).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}
@@ -662,8 +669,15 @@ export default function CustomerPortal() {
                           <div className="text-brand-blue font-black mt-1">
                             {getUnitPrice('round') < inventory.priceRound ? (
                               <div className="flex flex-col items-center">
-                                <span className="line-through text-brand-gray text-xs">₱{formatCurrency(inventory.priceRound)}</span>
-                                <span>₱{formatCurrency(getUnitPrice('round'))}</span>
+                                <div className="flex items-center gap-1.5 justify-center">
+                                  <span className="line-through text-brand-gray text-xs">₱{formatCurrency(inventory.priceRound)}</span>
+                                  <span className="bg-red-100 text-red-600 text-[10px] font-black px-1.5 py-0.5 rounded-md">
+                                    {inventory.discountRoundType === 'percentage' && inventory.discountRoundValue
+                                      ? `-${inventory.discountRoundValue}%`
+                                      : `-${Math.round(((inventory.priceRound - getUnitPrice('round')) / inventory.priceRound) * 100)}%`}
+                                  </span>
+                                </div>
+                                <span className="text-base font-black text-[#0a6ed1]">₱{formatCurrency(getUnitPrice('round'))}</span>
                                 {inventory.discountRoundValidUntil && (
                                   <span className="text-[10px] text-amber-700 font-semibold mt-1 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
                                     Valid until {new Date(inventory.discountRoundValidUntil).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}
