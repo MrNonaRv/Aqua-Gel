@@ -49,6 +49,9 @@ export default function CustomerPortal() {
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'gcash'>('cash');
   const [paymentScreenshotUrl, setPaymentScreenshotUrl] = useState('');
   const [showGcashModal, setShowGcashModal] = useState(false);
+  const [gcashModalTarget, setGcashModalTarget] = useState<'order' | 'balance'>('order');
+  const [balanceScreenshotUrl, setBalanceScreenshotUrl] = useState('');
+  const [previewReceiptUrl, setPreviewReceiptUrl] = useState<string | null>(null);
   const [referenceNumber, setReferenceNumber] = useState('');
   const [address, setAddress] = useState(customer?.address || '');
   const [deliveryNotes, setDeliveryNotes] = useState('');
@@ -163,36 +166,82 @@ export default function CustomerPortal() {
   }, [customers, orders, paymentProcessed, setCustomers, setOrders]);
 
   
-  const payOutstandingBalance = async () => {
+  const openBalanceGcashModal = () => {
     if (!customer || customer.unpaid <= 0) return;
-    
-    setIsProcessingPayment(true);
-    try {
-      const orderId = `balance_${customer.id}_${Date.now()}`;
-      const response = await fetch('/api/paymongo/create-checkout', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          amount: customer.unpaid,
-          description: `Outstanding Balance Settlement`,
-          orderId: orderId,
-        }),
-      });
+    setGcashModalTarget('balance');
+    setBalanceScreenshotUrl(customer.paymentScreenshotUrl || '');
+    setShowGcashModal(true);
+  };
 
-      const data = await response.json();
-      
-      if (data.checkoutUrl) {
-        window.location.href = data.checkoutUrl;
-      } else {
-        alert('Failed to initialize payment gateway: ' + (data.error || 'Unknown error'));
-      }
-    } catch (e) {
-      alert('Payment initialization failed.');
-    } finally {
-      setIsProcessingPayment(false);
+  const openOrderGcashModal = () => {
+    setGcashModalTarget('order');
+    setShowGcashModal(true);
+  };
+
+  const handleConfirmBalancePayment = () => {
+    if (!customer || !balanceScreenshotUrl) {
+      toast.error('Screenshot Required', {
+        description: 'Please upload or take a photo of your GCash payment receipt.'
+      });
+      return;
     }
+
+    const unpaidAmount = customer.unpaid;
+    if (unpaidAmount <= 0) {
+      setShowGcashModal(false);
+      return;
+    }
+
+    // 1. Update customer record with the submitted paymentScreenshotUrl
+    setCustomers(prev => prev.map(c => c.id === customer.id ? {
+      ...c,
+      paymentScreenshotUrl: balanceScreenshotUrl
+    } : c));
+
+    // 2. Check for unpaid orders for this customer
+    const custUnpaidOrders = orders.filter(o => o.customerId === customer.id && !o.paid);
+    
+    if (custUnpaidOrders.length > 0) {
+      // Attach payment screenshot and gcash method to the unpaid orders
+      setOrders(prev => prev.map(o => {
+        if (o.customerId === customer.id && !o.paid) {
+          return {
+            ...o,
+            paymentMethod: 'gcash',
+            paymentScreenshotUrl: balanceScreenshotUrl
+          };
+        }
+        return o;
+      }));
+    } else {
+      // Create a balance settlement record in orders so admin sees it in Orders table
+      const settlementOrder: Order = {
+        id: 'bal_' + Date.now(),
+        customerId: customer.id,
+        customerName: customer.name,
+        type: 'slim',
+        qty: 0,
+        method: 'pickup',
+        paymentMethod: 'gcash',
+        status: 'Pending',
+        total: unpaidAmount,
+        paid: false,
+        date: Date.now(),
+        personnel: null,
+        address: customer.address || null,
+        containerReturn: false,
+        deliveryNotes: `Outstanding Balance Settlement of ₱${formatCurrency(unpaidAmount)} via GCash`,
+        paymentScreenshotUrl: balanceScreenshotUrl
+      };
+      setOrders(prev => [settlementOrder, ...prev]);
+    }
+
+    setShowGcashModal(false);
+    setOrderSuccess(`✅ Payment receipt submitted for ₱${formatCurrency(unpaidAmount)}! Waiting for admin verification.`);
+    toast.success('GCash Payment Receipt Submitted', {
+      description: `Your payment receipt of ₱${formatCurrency(unpaidAmount)} has been submitted. The admin will verify and confirm your payment.`
+    });
+    setTimeout(() => setOrderSuccess(''), 6000);
   };
 
   const placeOrder = async () => {
@@ -219,6 +268,7 @@ export default function CustomerPortal() {
     const orderId = 'o' + Date.now();
 
     if (paymentMethod === 'gcash' && !paymentScreenshotUrl) {
+      setGcashModalTarget('order');
       setShowGcashModal(true);
       return;
     }
@@ -531,16 +581,32 @@ export default function CustomerPortal() {
                   <div>
                     <div className="font-bold text-[#e53935] mb-1">Outstanding Balance</div>
                     <div className="text-sm text-brand-gray">Please settle your unpaid balance</div>
+                    {customer.paymentScreenshotUrl && (
+                      <div className="text-xs text-[#0a6ed1] font-bold mt-1.5 flex items-center justify-center sm:justify-start gap-1.5">
+                        <span>🧾 Payment Receipt Attached</span>
+                        <span className="text-brand-gray font-normal">• Pending admin confirmation</span>
+                      </div>
+                    )}
                   </div>
-                  <div className="flex flex-col sm:flex-row items-center gap-4">
+                  <div className="flex flex-col sm:flex-row items-center gap-3">
                     <div className="font-heading text-3xl font-black text-[#e53935]">₱{formatCurrency(customer.unpaid)}</div>
-                    <button 
-                      onClick={payOutstandingBalance}
-                      disabled={isProcessingPayment}
-                      className="bg-[#e53935] text-white px-4 py-2 rounded-xl text-sm font-bold shadow hover:bg-red-700 disabled:opacity-50"
-                    >
-                      Pay via GCash
-                    </button>
+                    <div className="flex items-center gap-2">
+                      {customer.paymentScreenshotUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setPreviewReceiptUrl(customer.paymentScreenshotUrl || null)}
+                          className="bg-white border border-[#ffcdd2] text-slate-700 hover:bg-slate-50 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shadow-xs"
+                        >
+                          View Receipt
+                        </button>
+                      )}
+                      <button 
+                        onClick={openBalanceGcashModal}
+                        className="bg-[#e53935] text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow hover:bg-red-700 active:scale-95 transition-all"
+                      >
+                        {customer.paymentScreenshotUrl ? 'Update / Pay via GCash' : 'Pay via GCash'}
+                      </button>
+                    </div>
                   </div>
                 </motion.div>
               )}
@@ -828,7 +894,7 @@ export default function CustomerPortal() {
                               <span className="badge badge-paid text-xs py-1.5 px-3">✓ Receipt Attached</span>
                               <button
                                 type="button"
-                                onClick={() => setShowGcashModal(true)}
+                                onClick={openOrderGcashModal}
                                 className="btn btn-sm btn-secondary text-xs"
                               >
                                 Change
@@ -837,7 +903,7 @@ export default function CustomerPortal() {
                           ) : (
                             <button
                               type="button"
-                              onClick={() => setShowGcashModal(true)}
+                              onClick={openOrderGcashModal}
                               className="btn btn-sm btn-primary whitespace-nowrap text-xs py-2.5 px-5 shadow-xs"
                             >
                               Show QR & Upload Receipt →
@@ -1175,16 +1241,38 @@ export default function CustomerPortal() {
                 </div>
               </div>
 
-              <div className="bg-white p-6 rounded-2xl border border-brand-border shadow-xs flex items-center gap-4">
-                <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-bold text-lg ${customer && customer.unpaid > 0 ? 'bg-[#fff0f0] text-[#e53935]' : 'bg-[#e8f3ff] text-[#0a6ed1]'}`}>
-                  ₱
-                </div>
-                <div>
-                  <div className="text-xs font-bold text-brand-gray uppercase tracking-wider">Outstanding Balance</div>
-                  <div className={`text-2xl font-black ${customer && customer.unpaid > 0 ? 'text-[#e53935]' : 'text-brand-dark'}`}>
-                    ₱{formatCurrency(customer?.unpaid || 0)}
+              <div className="bg-white p-6 rounded-2xl border border-brand-border shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-4">
+                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-bold text-lg ${customer && customer.unpaid > 0 ? 'bg-[#fff0f0] text-[#e53935]' : 'bg-[#e8f3ff] text-[#0a6ed1]'}`}>
+                    ₱
+                  </div>
+                  <div>
+                    <div className="text-xs font-bold text-brand-gray uppercase tracking-wider">Outstanding Balance</div>
+                    <div className={`text-2xl font-black ${customer && customer.unpaid > 0 ? 'text-[#e53935]' : 'text-brand-dark'}`}>
+                      ₱{formatCurrency(customer?.unpaid || 0)}
+                    </div>
                   </div>
                 </div>
+                {customer && customer.unpaid > 0 && (
+                  <div className="flex items-center gap-2">
+                    {customer.paymentScreenshotUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewReceiptUrl(customer.paymentScreenshotUrl || null)}
+                        className="bg-white border border-[#ffcdd2] text-slate-700 hover:bg-slate-50 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shadow-xs"
+                      >
+                        View Receipt
+                      </button>
+                    )}
+                    <button 
+                      type="button"
+                      onClick={openBalanceGcashModal}
+                      className="bg-[#e53935] hover:bg-red-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold shadow-xs active:scale-95 transition-all"
+                    >
+                      {customer.paymentScreenshotUrl ? 'Update / Pay via GCash' : 'Pay via GCash'}
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="bg-white p-6 rounded-2xl border border-brand-border shadow-xs flex items-center gap-4">
@@ -1520,16 +1608,38 @@ export default function CustomerPortal() {
                     </div>
                   )}
 
-                  <div className={`flex gap-4 p-5 rounded-2xl ${customer.unpaid > 0 ? 'bg-[#fff0f0] border border-[#ffcdd2]' : 'bg-[#e8f5e9] border border-[#a5d6a7]'}`}>
-                    <div className={`w-12 h-12 rounded-xl bg-white flex items-center justify-center shrink-0 shadow-sm ${customer.unpaid > 0 ? 'text-[#e53935]' : 'text-[#2e7d32]'}`}>
-                      <span className="font-heading font-bold text-xl">₱</span>
-                    </div>
-                    <div>
-                      <div className="text-xs font-semibold text-brand-gray uppercase tracking-wider mb-1">Unpaid Balance</div>
-                      <div className={`font-heading font-bold text-3xl ${customer.unpaid > 0 ? 'text-[#e53935]' : 'text-[#2e7d32]'}`}>
-                        ₱{formatCurrency(customer.unpaid)}
+                  <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl ${customer.unpaid > 0 ? 'bg-[#fff0f0] border border-[#ffcdd2]' : 'bg-[#e8f5e9] border border-[#a5d6a7]'}`}>
+                    <div className="flex items-center gap-4">
+                      <div className={`w-12 h-12 rounded-xl bg-white flex items-center justify-center shrink-0 shadow-sm ${customer.unpaid > 0 ? 'text-[#e53935]' : 'text-[#2e7d32]'}`}>
+                        <span className="font-heading font-bold text-xl">₱</span>
+                      </div>
+                      <div>
+                        <div className="text-xs font-semibold text-brand-gray uppercase tracking-wider mb-1">Unpaid Balance</div>
+                        <div className={`font-heading font-bold text-3xl ${customer.unpaid > 0 ? 'text-[#e53935]' : 'text-[#2e7d32]'}`}>
+                          ₱{formatCurrency(customer.unpaid)}
+                        </div>
                       </div>
                     </div>
+                    {customer.unpaid > 0 && (
+                      <div className="flex items-center gap-2">
+                        {customer.paymentScreenshotUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewReceiptUrl(customer.paymentScreenshotUrl || null)}
+                            className="bg-white border border-[#ffcdd2] text-slate-700 hover:bg-slate-50 px-3 py-2 rounded-xl text-xs font-bold transition-all shadow-xs"
+                          >
+                            View Receipt
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={openBalanceGcashModal}
+                          className="bg-[#e53935] hover:bg-red-700 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-xs active:scale-95 transition-all"
+                        >
+                          {customer.paymentScreenshotUrl ? 'Update / Pay via GCash' : 'Pay via GCash'}
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   {/* Customer Support Shortcut Card */}
@@ -1868,7 +1978,9 @@ export default function CustomerPortal() {
           <div className="flex justify-between items-center mb-4">
             <div className="flex items-center gap-2">
               <span className="text-2xl">📱</span>
-              <h3 className="font-heading text-xl font-black text-brand-dark">GCash Payment & Verification</h3>
+              <h3 className="font-heading text-xl font-black text-brand-dark">
+                {gcashModalTarget === 'balance' ? 'Settle Outstanding Balance via GCash' : 'GCash Payment & Verification'}
+              </h3>
             </div>
             <button 
               className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 font-bold transition-colors"
@@ -1879,7 +1991,9 @@ export default function CustomerPortal() {
           </div>
 
           <p className="text-xs text-brand-gray mb-6 leading-relaxed">
-            Please scan the large QR code below using your GCash app or send the exact amount to the GCash number. Once paid, upload or take a photo of your payment receipt screenshot.
+            {gcashModalTarget === 'balance'
+              ? 'Please scan the large QR code below using your GCash app or send the exact outstanding balance to the GCash number. Once paid, upload or take a photo of your payment receipt screenshot to submit for admin confirmation.'
+              : 'Please scan the large QR code below using your GCash app or send the exact amount to the GCash number. Once paid, upload or take a photo of your payment receipt screenshot.'}
           </p>
 
           {/* Details & Large Scannable QR Code */}
@@ -1904,8 +2018,10 @@ export default function CustomerPortal() {
                 <span className="font-bold text-brand-blue font-mono text-sm">{settings.gcashNumber || '09171234567'}</span>
               </div>
               <div className="flex justify-between pt-2 border-t border-brand-border font-black text-base text-brand-dark">
-                <span>Amount to Pay:</span>
-                <span className="text-[#0a6ed1]">₱{formatCurrency(total)}</span>
+                <span>{gcashModalTarget === 'balance' ? 'Outstanding Balance to Pay:' : 'Amount to Pay:'}</span>
+                <span className="text-[#0a6ed1]">
+                  ₱{formatCurrency(gcashModalTarget === 'balance' ? (customer?.unpaid || 0) : total)}
+                </span>
               </div>
             </div>
           </div>
@@ -1916,12 +2032,22 @@ export default function CustomerPortal() {
               Attach Payment Receipt / Screenshot <span className="text-red-500">*</span>
             </label>
 
-            {paymentScreenshotUrl && (
+            {(gcashModalTarget === 'balance' ? balanceScreenshotUrl : paymentScreenshotUrl) && (
               <div className="relative w-fit mx-auto mb-2">
-                <img src={paymentScreenshotUrl} alt="Receipt Preview" className="w-32 h-32 object-cover rounded-2xl border-2 border-brand-blue shadow-md" />
+                <img 
+                  src={gcashModalTarget === 'balance' ? balanceScreenshotUrl : paymentScreenshotUrl} 
+                  alt="Receipt Preview" 
+                  className="w-32 h-32 object-cover rounded-2xl border-2 border-brand-blue shadow-md" 
+                />
                 <button
                   type="button"
-                  onClick={() => setPaymentScreenshotUrl('')}
+                  onClick={() => {
+                    if (gcashModalTarget === 'balance') {
+                      setBalanceScreenshotUrl('');
+                    } else {
+                      setPaymentScreenshotUrl('');
+                    }
+                  }}
                   className="absolute -top-2 -right-2 bg-red-600 text-white rounded-full w-6 h-6 text-xs font-bold flex items-center justify-center shadow-md hover:bg-red-700 transition-colors"
                 >
                   ×
@@ -1942,7 +2068,12 @@ export default function CustomerPortal() {
                     if (file) {
                       const reader = new FileReader();
                       reader.onloadend = () => {
-                        setPaymentScreenshotUrl(reader.result as string);
+                        const res = reader.result as string;
+                        if (gcashModalTarget === 'balance') {
+                          setBalanceScreenshotUrl(res);
+                        } else {
+                          setPaymentScreenshotUrl(res);
+                        }
                       };
                       reader.readAsDataURL(file);
                     }
@@ -1963,7 +2094,12 @@ export default function CustomerPortal() {
                     if (file) {
                       const reader = new FileReader();
                       reader.onloadend = () => {
-                        setPaymentScreenshotUrl(reader.result as string);
+                        const res = reader.result as string;
+                        if (gcashModalTarget === 'balance') {
+                          setBalanceScreenshotUrl(res);
+                        } else {
+                          setPaymentScreenshotUrl(res);
+                        }
                       };
                       reader.readAsDataURL(file);
                     }
@@ -1984,14 +2120,60 @@ export default function CustomerPortal() {
             </button>
             <button
               type="button"
-              disabled={!paymentScreenshotUrl || isProcessingPayment}
+              disabled={!(gcashModalTarget === 'balance' ? balanceScreenshotUrl : paymentScreenshotUrl) || isProcessingPayment}
               onClick={() => {
-                setShowGcashModal(false);
-                placeOrder();
+                if (gcashModalTarget === 'balance') {
+                  handleConfirmBalancePayment();
+                } else {
+                  setShowGcashModal(false);
+                  placeOrder();
+                }
               }}
               className="w-full py-3.5 rounded-full bg-[#0a6ed1] hover:bg-[#085ab3] text-white font-black text-xs shadow-md hover:shadow-lg disabled:opacity-50 transition-all"
             >
-              Confirm & Submit Order →
+              {gcashModalTarget === 'balance' ? 'Confirm & Send Screenshot →' : 'Confirm & Submit Order →'}
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {/* Receipt Screenshot Lightbox Modal */}
+    {previewReceiptUrl && (
+      <div 
+        className="fixed inset-0 bg-black/75 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-in fade-in duration-150"
+        onClick={() => setPreviewReceiptUrl(null)}
+      >
+        <div 
+          className="bg-white rounded-3xl p-6 sm:p-7 max-w-lg w-full shadow-2xl relative animate-in zoom-in-95 duration-150"
+          onClick={e => e.stopPropagation()}
+        >
+          <div className="flex justify-between items-center mb-4">
+            <h3 className="font-heading text-lg font-bold text-brand-dark flex items-center gap-2">
+              <span>🧾</span> Payment Receipt Screenshot
+            </h3>
+            <button
+              onClick={() => setPreviewReceiptUrl(null)}
+              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 font-bold flex items-center justify-center transition-colors"
+            >
+              ×
+            </button>
+          </div>
+          <div className="rounded-2xl overflow-hidden border border-brand-border bg-slate-50 flex items-center justify-center p-2 max-h-[65vh]">
+            <img 
+              src={previewReceiptUrl} 
+              alt="GCash Payment Receipt" 
+              className="max-h-[60vh] w-auto max-w-full object-contain rounded-xl shadow-xs" 
+            />
+          </div>
+          <div className="mt-5 flex justify-between items-center">
+            <span className="text-xs text-brand-gray">Submitted payment verification receipt</span>
+            <button
+              type="button"
+              onClick={() => setPreviewReceiptUrl(null)}
+              className="px-5 py-2.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors"
+            >
+              Close
             </button>
           </div>
         </div>

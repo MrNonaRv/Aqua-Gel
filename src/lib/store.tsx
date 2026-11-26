@@ -26,6 +26,7 @@ export interface Customer extends User {
   isLoyal: boolean;
   profilePictureUrl?: string;
   note?: string;
+  paymentScreenshotUrl?: string;
 }
 
 export interface Order {

@@ -4,13 +4,14 @@ import { Search, MapPin, Phone, User as UserIcon } from 'lucide-react';
 import { formatCurrency } from '../../lib/format';
 
 export default function Customers() {
-  const { customers, setCustomers, orders } = useStore();
+  const { customers, setCustomers, orders, setOrders } = useStore();
   const [search, setSearch] = useState('');
   const [filterLoyal, setFilterLoyal] = useState(false);
   const [filterUnpaid, setFilterUnpaid] = useState(false);
 
   const [viewCust, setViewCust] = useState<Customer | null>(null);
   const [adjAmount, setAdjAmount] = useState('');
+  const [viewReceiptUrl, setViewReceiptUrl] = useState<string | null>(null);
 
   const filtered = customers.filter(c => {
     if (search && !c.name.toLowerCase().includes(search.toLowerCase())) return false;
@@ -23,8 +24,14 @@ export default function Customers() {
     if (!viewCust) return;
     const amt = parseFloat(adjAmount);
     if (isNaN(amt)) return;
-    setCustomers(customers.map(c => c.id === viewCust.id ? { ...c, unpaid: Math.max(0, c.unpaid - amt) } : c));
-    setViewCust(null);
+    const newUnpaid = Math.max(0, viewCust.unpaid - amt);
+    const updated = { 
+      ...viewCust, 
+      unpaid: newUnpaid,
+      ...(newUnpaid === 0 ? { paymentScreenshotUrl: undefined } : {})
+    };
+    setCustomers(customers.map(c => c.id === viewCust.id ? updated : c));
+    setViewCust(updated);
     setAdjAmount('');
   };
 
@@ -83,7 +90,23 @@ export default function Customers() {
                         </div>
                       )}
                       <div>
-                        <div className="font-bold flex items-center gap-1">{c.name} {c.isLoyal && <span className="text-yellow-500" title="Loyal Customer">⭐</span>}</div>
+                        <div className="font-bold flex items-center gap-1.5 flex-wrap">
+                          <span>{c.name}</span>
+                          {c.isLoyal && <span className="text-yellow-500" title="Loyal Customer">⭐</span>}
+                          {c.paymentScreenshotUrl && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setViewReceiptUrl(c.paymentScreenshotUrl || null);
+                              }}
+                              className="text-[10px] bg-blue-100 hover:bg-blue-200 text-[#0a6ed1] font-bold px-1.5 py-0.5 rounded-full inline-flex items-center gap-0.5 transition-colors cursor-pointer"
+                              title="Click to view submitted payment receipt"
+                            >
+                              🧾 Receipt
+                            </button>
+                          )}
+                        </div>
                         {c.isLoyal ? (
                           <span className="badge badge-loyal text-[10px] mt-0.5">Loyal</span>
                         ) : (
@@ -95,7 +118,14 @@ export default function Customers() {
                   <td className="text-brand-gray">@{c.username}</td>
                   <td>{c.phone || '—'}</td>
                   <td className="text-brand-gray text-xs max-w-[200px] truncate" title={c.address}>{c.address}</td>
-                  <td><strong className={c.unpaid > 0 ? 'text-brand-red' : 'text-brand-green'}>₱{formatCurrency(c.unpaid)}</strong></td>
+                  <td>
+                    <div className="flex flex-col">
+                      <strong className={c.unpaid > 0 ? 'text-brand-red' : 'text-brand-green'}>₱{formatCurrency(c.unpaid)}</strong>
+                      {c.paymentScreenshotUrl && (
+                        <span className="text-[10px] text-brand-blue font-semibold">Receipt Pending</span>
+                      )}
+                    </div>
+                  </td>
                   <td>
                     <span className={`badge ${c.isLoyal ? 'badge-loyal' : 'badge-delivered'}`}>
                       {c.isLoyal ? 'Regular' : 'Standard'}
@@ -160,6 +190,52 @@ export default function Customers() {
                     </div>
                   </div>
 
+                  {/* GCash Balance Payment Receipt Verification Card */}
+                  {viewCust.paymentScreenshotUrl && (
+                    <div className="mb-5 p-4 bg-blue-50 border border-blue-200 rounded-2xl shadow-xs">
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="text-xs font-bold text-brand-blue uppercase tracking-wider flex items-center gap-1.5">
+                          <span>🧾</span> GCash Payment Receipt Submitted
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setViewReceiptUrl(viewCust.paymentScreenshotUrl || null)}
+                          className="text-xs bg-white border border-blue-300 text-brand-blue hover:bg-blue-50 px-3 py-1 rounded-lg font-bold shadow-xs transition-colors"
+                        >
+                          View Receipt
+                        </button>
+                      </div>
+                      <div className="text-xs text-brand-dark mb-3">
+                        The customer attached a GCash payment receipt to settle their balance of <strong className="text-brand-red">₱{formatCurrency(viewCust.unpaid)}</strong>.
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated: Customer = { ...viewCust, unpaid: 0, paymentScreenshotUrl: undefined };
+                            setCustomers(customers.map(c => c.id === viewCust.id ? updated : c));
+                            setOrders(orders.map(o => (o.customerId === viewCust.id && !o.paid) ? { ...o, paid: true, paidDate: Date.now() } : o));
+                            setViewCust(updated);
+                          }}
+                          className="btn btn-primary flex-1 text-xs py-2.5 bg-brand-green hover:bg-emerald-600 border-none font-bold"
+                        >
+                          ✓ Confirm GCash Payment (Clear Balance)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated: Customer = { ...viewCust, paymentScreenshotUrl: undefined };
+                            setCustomers(customers.map(c => c.id === viewCust.id ? updated : c));
+                            setViewCust(updated);
+                          }}
+                          className="btn btn-secondary text-xs py-2.5 text-brand-red hover:bg-red-50 border-brand-red/30"
+                        >
+                          Decline Receipt
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="flex flex-col gap-2 text-sm text-brand-gray mb-6">
                     <div className="flex items-start gap-2"><MapPin size={16} className="mt-0.5 shrink-0" /> {viewCust.address}</div>
                     <div className="flex items-center gap-2"><Phone size={16} className="shrink-0" /> {viewCust.phone || 'N/A'}</div>
@@ -214,7 +290,18 @@ export default function Customers() {
                       <div key={o.id} className="flex justify-between items-center py-2 border-b border-[#f0f3f8] text-sm">
                         <div>
                           <div className="font-medium">{o.type==='slim'?'🔵 Slim':'🟢 Round'} ×{o.qty} — {o.method==='delivery'?'🚚 Delivery':'🏪 Pick-up'}</div>
-                          <div className="text-xs text-brand-gray mt-0.5">{new Date(o.date).toLocaleDateString('en-PH')}</div>
+                          <div className="text-xs text-brand-gray mt-0.5 flex items-center gap-2">
+                            <span>{new Date(o.date).toLocaleDateString('en-PH')}</span>
+                            {o.paymentScreenshotUrl && (
+                              <button
+                                type="button"
+                                onClick={() => setViewReceiptUrl(o.paymentScreenshotUrl || null)}
+                                className="text-[11px] text-brand-blue hover:underline font-bold inline-flex items-center gap-0.5"
+                              >
+                                🧾 Receipt
+                              </button>
+                            )}
+                          </div>
                         </div>
                         <div className="text-right">
                           <div className="font-bold mb-0.5">₱{formatCurrency(o.total)}</div>
@@ -248,6 +335,48 @@ export default function Customers() {
                 </>
               );
             })()}
+          </div>
+        </div>
+      )}
+
+      {/* Receipt Lightbox Modal for Admin */}
+      {viewReceiptUrl && (
+        <div 
+          className="fixed inset-0 bg-black/75 backdrop-blur-xs flex items-center justify-center z-[100] p-4 animate-in fade-in duration-150"
+          onClick={() => setViewReceiptUrl(null)}
+        >
+          <div 
+            className="bg-white rounded-3xl p-6 sm:p-7 max-w-lg w-full shadow-2xl relative animate-in zoom-in-95 duration-150"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="font-heading text-lg font-bold text-brand-dark flex items-center gap-2">
+                <span>🧾</span> Customer Payment Receipt
+              </h3>
+              <button
+                onClick={() => setViewReceiptUrl(null)}
+                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 font-bold flex items-center justify-center transition-colors"
+              >
+                ×
+              </button>
+            </div>
+            <div className="rounded-2xl overflow-hidden border border-brand-border bg-slate-50 flex items-center justify-center p-2 max-h-[65vh]">
+              <img 
+                src={viewReceiptUrl} 
+                alt="Payment Receipt" 
+                className="max-h-[60vh] w-auto max-w-full object-contain rounded-xl shadow-xs" 
+              />
+            </div>
+            <div className="mt-5 flex justify-between items-center">
+              <span className="text-xs text-brand-gray">Customer submitted screenshot</span>
+              <button
+                type="button"
+                onClick={() => setViewReceiptUrl(null)}
+                className="px-5 py-2.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}
