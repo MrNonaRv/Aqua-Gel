@@ -60,6 +60,10 @@ export interface Order {
   paidDate?: number;
   claimedAt?: number;
   paymentScreenshotUrl?: string;
+  subscriptionId?: string;
+  isPrepaidAdvance?: boolean;
+  prepaidCoverageInfo?: string;
+  prepaidReceiptUrl?: string;
 }
 
 export interface Subscription {
@@ -73,6 +77,14 @@ export interface Subscription {
   intervalDays?: number;
   weeklyDays?: number[];
   exactDate?: number;
+
+  startDate?: number;
+  endDate?: number;
+  totalDeliveries?: number;
+  remainingDeliveries?: number;
+  advanceAmountPaid?: number;
+  receiptUrl?: string;
+  paymentStatus?: 'Pending Verification' | 'Paid';
   
   nextDeliveryDate: number;
   address: string;

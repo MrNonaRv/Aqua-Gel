@@ -63,6 +63,7 @@ export default function CustomerPortal() {
   const [intervalDays, setIntervalDays] = useState(7);
   const [weeklyDays, setWeeklyDays] = useState<number[]>([]);
   const [exactDate, setExactDate] = useState<string>('');
+  const [subEndDate, setSubEndDate] = useState<string>('');
   const [orderSuccess, setOrderSuccess] = useState('');
 
   // Profile Edit State
@@ -102,6 +103,36 @@ export default function CustomerPortal() {
     setQty(Math.max(1, qty + d));
   };
 
+  const calculateAdvanceDeliveries = (startMs: number, endMs: number, type: string, interval: number, weekly: number[]) => {
+    if (!endMs || endMs <= startMs) return [];
+    const dates: number[] = [];
+    let curr = new Date(startMs);
+    curr.setHours(0,0,0,0);
+    const end = new Date(endMs);
+    end.setHours(23,59,59,999);
+
+    if (type === 'interval') {
+      curr.setDate(curr.getDate() + interval);
+      while (curr.getTime() <= end.getTime()) {
+        dates.push(curr.getTime());
+        curr = new Date(curr.getTime() + (interval * 24 * 60 * 60 * 1000));
+      }
+    } else if (type === 'weekly' && weekly.length > 0) {
+      curr.setDate(curr.getDate() + 1);
+      while (curr.getTime() <= end.getTime()) {
+        if (weekly.includes(curr.getDay())) {
+          dates.push(curr.getTime());
+        }
+        curr.setDate(curr.getDate() + 1);
+      }
+    } else if (type === 'exact') {
+      if (curr.getTime() <= end.getTime()) {
+        dates.push(curr.getTime());
+      }
+    }
+    return dates;
+  };
+
   const getUnitPrice = (type: 'slim' | 'round') => {
     const now = Date.now();
     if (type === 'slim') {
@@ -119,7 +150,12 @@ export default function CustomerPortal() {
 
   const hasActivePlan = customer?.advancePlanExpiration && customer.advancePlanExpiration > Date.now();
   const unitPrice = getUnitPrice(selectedType);
-  const total = hasActivePlan ? 0 : (unitPrice * qty);
+  const startDateMs = Date.now();
+  const endDateMs = subEndDate ? new Date(subEndDate + 'T23:59:59').getTime() : startDateMs + (30 * 24 * 60 * 60 * 1000);
+  const scheduledDates = isSubscription ? calculateAdvanceDeliveries(startDateMs, endDateMs, scheduleType, intervalDays, weeklyDays) : [];
+  const totalDeliveriesCount = isSubscription ? Math.max(1, scheduledDates.length) : 1;
+  const singleOrderTotal = unitPrice * qty;
+  const total = hasActivePlan ? 0 : (isSubscription ? singleOrderTotal * totalDeliveriesCount : singleOrderTotal);
 
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [paymentProcessed, setPaymentProcessed] = useState(false);
@@ -358,6 +394,13 @@ export default function CustomerPortal() {
         intervalDays,
         weeklyDays,
         exactDate: scheduleType === 'exact' ? new Date(exactDate).getTime() : undefined,
+        startDate: Date.now(),
+        endDate: subEndDate ? new Date(subEndDate + 'T23:59:59').getTime() : Date.now() + (30 * 24 * 60 * 60 * 1000),
+        totalDeliveries: totalDeliveriesCount,
+        remainingDeliveries: Math.max(0, totalDeliveriesCount - 1),
+        advanceAmountPaid: total,
+        receiptUrl: paymentMethod === 'gcash' ? paymentScreenshotUrl : undefined,
+        paymentStatus: paymentMethod === 'gcash' ? ('Pending Verification' as const) : ('Paid' as const),
         nextDeliveryDate: nextDate,
         address: address,
         deliveryNotes: deliveryNotes.trim() || undefined,
@@ -879,6 +922,21 @@ export default function CustomerPortal() {
                                     />
                                   </div>
                                 )}
+
+                                <div className="flex flex-col gap-2 bg-white p-3 rounded-xl border border-brand-border mt-1">
+                                  <label className="text-xs font-bold text-brand-dark uppercase tracking-wider">Recurring Plan End Date (Advance Coverage)</label>
+                                  <input 
+                                    type="date"
+                                    min={new Date().toISOString().split('T')[0]}
+                                    className="form-control text-sm py-2"
+                                    value={subEndDate}
+                                    onChange={e => setSubEndDate(e.target.value)}
+                                  />
+                                  <div className="text-xs text-brand-gray mt-1 flex justify-between items-center font-medium bg-brand-gray-light p-2.5 rounded-lg border border-brand-border">
+                                    <span>Calculated Deliveries: <strong className="text-brand-blue">{totalDeliveriesCount} deliveries</strong></span>
+                                    <span>Advance Total: <strong className="text-brand-dark font-black">₱{formatCurrency(total)}</strong></span>
+                                  </div>
+                                </div>
                               </div>
                             )}
                           </div>
