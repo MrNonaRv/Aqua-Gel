@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useStore, Order, Customer } from '../../lib/store';
 import { notifyStatusChange } from '../../lib/notifications';
 import { toast } from 'sonner';
-import { formatCurrency } from '../../lib/format';
+import { formatCurrency, roundToTwo } from '../../lib/format';
 
 export default function Orders() {
   const { orders, setOrders, personnel, updateCustomerBalance, customers, setCustomers, inventory, setInventory, subscriptions, setSubscriptions } = useStore();
@@ -78,15 +78,27 @@ export default function Orders() {
   const getUnitPrice = (type: 'slim' | 'round') => {
     const now = Date.now();
     if (type === 'slim') {
+      const base = inventory.priceSlim;
+      if (inventory.discountSlimValue !== undefined && inventory.discountSlimValidUntil && inventory.discountSlimValidUntil >= now) {
+        const val = inventory.discountSlimValue;
+        const amt = inventory.discountSlimType === 'percentage' ? base * (val / 100) : Math.min(base, val);
+        return roundToTwo(Math.max(0, base - amt));
+      }
       if (inventory.discountSlim && inventory.discountSlimValidUntil && inventory.discountSlimValidUntil >= now) {
-        return inventory.discountSlim;
+        return roundToTwo(inventory.discountSlim);
       }
-      return inventory.priceSlim;
+      return roundToTwo(base);
     } else {
-      if (inventory.discountRound && inventory.discountRoundValidUntil && inventory.discountRoundValidUntil >= now) {
-        return inventory.discountRound;
+      const base = inventory.priceRound;
+      if (inventory.discountRoundValue !== undefined && inventory.discountRoundValidUntil && inventory.discountRoundValidUntil >= now) {
+        const val = inventory.discountRoundValue;
+        const amt = inventory.discountRoundType === 'percentage' ? base * (val / 100) : Math.min(base, val);
+        return roundToTwo(Math.max(0, base - amt));
       }
-      return inventory.priceRound;
+      if (inventory.discountRound && inventory.discountRoundValidUntil && inventory.discountRoundValidUntil >= now) {
+        return roundToTwo(inventory.discountRound);
+      }
+      return roundToTwo(base);
     }
   };
   

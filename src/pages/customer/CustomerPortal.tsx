@@ -6,7 +6,7 @@ import { ShoppingCart, Package, User, Power, MapPin, Phone, Menu, X, CreditCard,
 import { motion, AnimatePresence } from 'motion/react';
 import { SlimGallonIcon, RoundGallonIcon } from '../../components/icons/Gallons';
 import { toast } from 'sonner';
-import { formatCurrency } from '../../lib/format';
+import { formatCurrency, roundToTwo } from '../../lib/format';
 
 export default function CustomerPortal() {
   useCustomerNotifications();
@@ -63,7 +63,14 @@ export default function CustomerPortal() {
   const [intervalDays, setIntervalDays] = useState(7);
   const [weeklyDays, setWeeklyDays] = useState<number[]>([]);
   const [exactDate, setExactDate] = useState<string>('');
-  const [subEndDate, setSubEndDate] = useState<string>('');
+  const [subEndDate, setSubEndDate] = useState<string>(() => {
+    const d = new Date();
+    d.setMonth(d.getMonth() + 1);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  });
   const [orderSuccess, setOrderSuccess] = useState('');
 
   // Profile Edit State
@@ -136,15 +143,27 @@ export default function CustomerPortal() {
   const getUnitPrice = (type: 'slim' | 'round') => {
     const now = Date.now();
     if (type === 'slim') {
+      const base = inventory.priceSlim;
+      if (inventory.discountSlimValue !== undefined && inventory.discountSlimValidUntil && inventory.discountSlimValidUntil >= now) {
+        const val = inventory.discountSlimValue;
+        const amt = inventory.discountSlimType === 'percentage' ? base * (val / 100) : Math.min(base, val);
+        return roundToTwo(Math.max(0, base - amt));
+      }
       if (inventory.discountSlim && inventory.discountSlimValidUntil && inventory.discountSlimValidUntil >= now) {
-        return inventory.discountSlim;
+        return roundToTwo(inventory.discountSlim);
       }
-      return inventory.priceSlim;
+      return roundToTwo(base);
     } else {
-      if (inventory.discountRound && inventory.discountRoundValidUntil && inventory.discountRoundValidUntil >= now) {
-        return inventory.discountRound;
+      const base = inventory.priceRound;
+      if (inventory.discountRoundValue !== undefined && inventory.discountRoundValidUntil && inventory.discountRoundValidUntil >= now) {
+        const val = inventory.discountRoundValue;
+        const amt = inventory.discountRoundType === 'percentage' ? base * (val / 100) : Math.min(base, val);
+        return roundToTwo(Math.max(0, base - amt));
       }
-      return inventory.priceRound;
+      if (inventory.discountRound && inventory.discountRoundValidUntil && inventory.discountRoundValidUntil >= now) {
+        return roundToTwo(inventory.discountRound);
+      }
+      return roundToTwo(base);
     }
   };
 
@@ -153,9 +172,9 @@ export default function CustomerPortal() {
   const startDateMs = Date.now();
   const endDateMs = subEndDate ? new Date(subEndDate + 'T23:59:59').getTime() : startDateMs + (30 * 24 * 60 * 60 * 1000);
   const scheduledDates = isSubscription ? calculateAdvanceDeliveries(startDateMs, endDateMs, scheduleType, intervalDays, weeklyDays) : [];
-  const totalDeliveriesCount = isSubscription ? Math.max(1, scheduledDates.length) : 1;
-  const singleOrderTotal = unitPrice * qty;
-  const total = hasActivePlan ? 0 : (isSubscription ? singleOrderTotal * totalDeliveriesCount : singleOrderTotal);
+  const totalDeliveriesCount = isSubscription ? (1 + scheduledDates.length) : 1;
+  const singleOrderTotal = roundToTwo(unitPrice * qty);
+  const total = hasActivePlan ? 0 : (isSubscription ? roundToTwo(singleOrderTotal * totalDeliveriesCount) : singleOrderTotal);
 
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [paymentProcessed, setPaymentProcessed] = useState(false);
@@ -355,7 +374,10 @@ export default function CustomerPortal() {
       address: method === 'delivery' ? address : null,
       containerReturn: false,
       deliveryNotes: deliveryNotes.trim() || undefined,
-      paymentScreenshotUrl: paymentMethod === 'gcash' ? paymentScreenshotUrl : undefined
+      paymentScreenshotUrl: paymentMethod === 'gcash' ? paymentScreenshotUrl : undefined,
+      isPrepaidAdvance: isSubscription,
+      prepaidCoverageInfo: isSubscription ? `Valid until ${subEndDate || new Date(endDateMs).toLocaleDateString()} • 1 of ${totalDeliveriesCount} Deliveries` : undefined,
+      prepaidReceiptUrl: isSubscription && paymentMethod === 'gcash' ? paymentScreenshotUrl : undefined
     };
 
     setOrders(prev => [newOrder, ...prev]);
