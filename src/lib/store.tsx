@@ -27,6 +27,12 @@ export interface Customer extends User {
   profilePictureUrl?: string;
   note?: string;
   paymentScreenshotUrl?: string;
+  advancePlanType?: '1-month' | '1-year';
+  advancePlanStart?: number;
+  advancePlanExpiration?: number;
+  advanceReceiptUrl?: string;
+  pendingAdvancePlanType?: '1-month' | '1-year';
+  pendingAdvanceReceiptUrl?: string;
 }
 
 export interface Order {

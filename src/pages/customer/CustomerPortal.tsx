@@ -25,7 +25,10 @@ export default function CustomerPortal() {
   }, [subscriptions.length, session?.id]);
   const navigate = useNavigate();
   const [tab, setTab] = useState<'order' | 'myorders' | 'payments' | 'profile' | 'support'>('order');
-  const [profileSubTab, setProfileSubTab] = useState<'details' | 'support'>('details');
+  const [profileSubTab, setProfileSubTab] = useState<'details' | 'prepaid' | 'support'>('details');
+  const [selectedPlanToBuy, setSelectedPlanToBuy] = useState<'1-month' | '1-year'>('1-month');
+  const [planReceiptUrl, setPlanReceiptUrl] = useState('');
+  const [showPlanGcashModal, setShowPlanGcashModal] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   // Cancellation Modal State
@@ -114,8 +117,9 @@ export default function CustomerPortal() {
     }
   };
 
+  const hasActivePlan = customer?.advancePlanExpiration && customer.advancePlanExpiration > Date.now();
   const unitPrice = getUnitPrice(selectedType);
-  const total = unitPrice * qty;
+  const total = hasActivePlan ? 0 : (unitPrice * qty);
 
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [paymentProcessed, setPaymentProcessed] = useState(false);
@@ -240,6 +244,29 @@ export default function CustomerPortal() {
     setOrderSuccess(`✅ Payment receipt submitted for ₱${formatCurrency(unpaidAmount)}! Waiting for admin verification.`);
     toast.success('GCash Payment Receipt Submitted', {
       description: `Your payment receipt of ₱${formatCurrency(unpaidAmount)} has been submitted. The admin will verify and confirm your payment.`
+    });
+    setTimeout(() => setOrderSuccess(''), 6000);
+  };
+
+  const handleConfirmPlanPayment = () => {
+    if (!customer || !planReceiptUrl) {
+      toast.error('Receipt Required', {
+        description: 'Please upload or take a photo of your GCash payment receipt for the prepaid plan.'
+      });
+      return;
+    }
+
+    setCustomers(customers.map(c => c.id === customer.id ? {
+      ...c,
+      pendingAdvancePlanType: selectedPlanToBuy,
+      pendingAdvanceReceiptUrl: planReceiptUrl
+    } : c));
+
+    setShowPlanGcashModal(false);
+    setPlanReceiptUrl('');
+    setOrderSuccess(`✅ Prepaid ${selectedPlanToBuy === '1-year' ? '1-Year' : '1-Month'} Plan payment receipt submitted! Waiting for admin verification.`);
+    toast.success('Prepaid Plan Receipt Submitted', {
+      description: `Your payment receipt for the ${selectedPlanToBuy === '1-year' ? '1-Year' : '1-Month'} plan has been submitted. Admin will review and activate your plan.`
     });
     setTimeout(() => setOrderSuccess(''), 6000);
   };
@@ -568,7 +595,7 @@ export default function CustomerPortal() {
                 >
                   Place an Order
                 </motion.h1>
-                <p className="text-brand-gray text-base sm:text-lg">Select your water type, quantity, and delivery method</p>
+                <p className="text-brand-gray text-base sm:text-lg">Select your gallon type, quantity, and delivery method</p>
               </div>
 
 
@@ -614,7 +641,7 @@ export default function CustomerPortal() {
 
               <div className="space-y-10">
                 <div>
-                  <div className="font-heading text-lg sm:text-xl font-bold mb-4 text-brand-dark">1. Water Type</div>
+                  <div className="font-heading text-lg sm:text-xl font-bold mb-4 text-brand-dark">1. Gallon Type</div>
                   <div className="grid grid-cols-2 gap-3 sm:gap-4">
                     <motion.div 
                       whileHover={{ scale: 1.02 }}
@@ -815,10 +842,10 @@ export default function CustomerPortal() {
                                       value={intervalDays}
                                       onChange={e => setIntervalDays(Number(e.target.value))}
                                     >
-                                      <option value={7}>1 Week</option>
-                                      <option value={14}>2 Weeks</option>
-                                      <option value={21}>3 Weeks</option>
-                                      <option value={30}>1 Month</option>
+                                      <option value={7}>After 1 Week</option>
+                                      <option value={14}>After 2 Weeks</option>
+                                      <option value={21}>After 3 Weeks</option>
+                                      <option value={30}>After 1 Month</option>
                                     </select>
                                   </div>
                                 )}
@@ -872,7 +899,7 @@ export default function CustomerPortal() {
                     >
                       <div className="font-bold text-center text-brand-dark flex flex-col items-center justify-center h-full">
                         <span className="text-3xl sm:text-4xl mb-2 drop-shadow-sm">💵</span>
-                        <span className="text-sm sm:text-base">Cash</span>
+                        <span className="text-sm sm:text-base">Cash on Delivery</span>
                       </div>
                     </motion.div>
                     <motion.div 
@@ -930,6 +957,27 @@ export default function CustomerPortal() {
                 </div>
               </div>
 
+                {hasActivePlan && (
+                  <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 mb-6 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xs">
+                    <div className="flex items-center gap-3 text-center sm:text-left">
+                      <span className="text-2xl">⭐</span>
+                      <div>
+                        <div className="font-bold text-amber-900 text-xs sm:text-sm">PREPAID / PAID PLAN ACTIVE</div>
+                        <div className="text-xs text-amber-800">Valid until {new Date(customer!.advancePlanExpiration!).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })} • Amount due: ₱0.00 (Already Paid)</div>
+                      </div>
+                    </div>
+                    {customer?.advanceReceiptUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewReceiptUrl(customer.advanceReceiptUrl || null)}
+                        className="bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all shadow-xs shrink-0"
+                      >
+                        View Receipt
+                      </button>
+                    )}
+                  </div>
+                )}
+
               <div className="bg-[#f4f7fb] rounded-2xl p-4 sm:p-6 mb-8 border border-brand-border shadow-inner">
                   <div className="flex justify-between items-center text-xs sm:text-sm font-semibold text-brand-gray mb-2.5 bg-white p-2.5 sm:p-3 rounded-xl border border-brand-border/50 shadow-xs">
                     <span>{selectedType === 'slim' ? '🔵 Slim' : '🟢 Round'} Gallon × {qty}</span>
@@ -942,7 +990,7 @@ export default function CustomerPortal() {
                   <div className="flex justify-between items-center text-xs sm:text-sm font-semibold text-brand-gray mb-3 bg-white p-2.5 sm:p-3 rounded-xl border border-brand-border/50 shadow-xs">
                     <span>Payment</span>
                     <span className="font-extrabold text-brand-dark">
-                      {paymentMethod === 'cash' ? '💵 Cash' : '📱 GCash (PayMongo)'}
+                      {paymentMethod === 'cash' ? '💵 Cash on Delivery' : '📱 GCash'}
                     </span>
                   </div>
                   <div className="flex justify-between items-center pt-4 border-t border-brand-border px-1 sm:px-2">
@@ -1333,7 +1381,7 @@ export default function CustomerPortal() {
                               {o.type === 'slim' ? 'Slim Gallon' : 'Round Gallon'} × {o.qty}
                             </span>
                             <span className="text-[10px] uppercase font-bold text-brand-gray tracking-wider px-2 py-0.5 bg-slate-100 rounded-md">
-                              {o.paymentMethod === 'paymongo' ? 'PayMongo' : o.paymentMethod === 'gcash' ? 'GCash (Manual)' : 'Cash'}
+                              {o.paymentMethod === 'paymongo' ? 'PayMongo' : o.paymentMethod === 'gcash' ? 'GCash (Manual)' : 'Cash on Delivery'}
                             </span>
                           </div>
                           <div className="text-xs text-brand-gray font-semibold mb-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -1410,6 +1458,13 @@ export default function CustomerPortal() {
               </button>
               <button
                 type="button"
+                onClick={() => setProfileSubTab('prepaid')}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${profileSubTab === 'prepaid' ? 'bg-[#0a6ed1] text-white shadow-xs' : 'text-brand-gray hover:text-brand-dark'}`}
+              >
+                ⭐ Prepaid Plans
+              </button>
+              <button
+                type="button"
                 onClick={() => setProfileSubTab('support')}
                 className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${profileSubTab === 'support' ? 'bg-[#0a6ed1] text-white shadow-xs' : 'text-brand-gray hover:text-brand-dark'}`}
               >
@@ -1417,7 +1472,114 @@ export default function CustomerPortal() {
               </button>
             </div>
 
-            {profileSubTab === 'support' ? (
+            {profileSubTab === 'prepaid' ? (
+              <div className="space-y-6">
+                <div className="bg-white rounded-3xl border border-brand-border p-6 sm:p-8 shadow-sm">
+                  <h3 className="font-heading font-bold text-xl text-brand-dark mb-2">Prepaid Delivery Plans</h3>
+                  <p className="text-xs text-brand-gray mb-6">
+                    Purchase a 1-Month or 1-Year advance plan so you never have to worry about per-delivery payments. All deliveries during your active coverage period are ₱0.00!
+                  </p>
+
+                  {customer?.advancePlanExpiration && customer.advancePlanExpiration > Date.now() ? (
+                    <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 mb-6 text-center space-y-3">
+                      <div className="text-3xl">⭐</div>
+                      <div className="font-heading font-black text-amber-900 text-lg">Active Prepaid Plan</div>
+                      <div className="text-xs text-amber-800">
+                        You currently have an active <strong className="font-bold">{customer.advancePlanType === '1-year' ? '1-Year Advance Paid Plan' : '1-Month Advance Paid Plan'}</strong> valid until <strong className="font-bold">{new Date(customer.advancePlanExpiration).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' })}</strong>.
+                      </div>
+                      {customer.advanceReceiptUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setPreviewReceiptUrl(customer.advanceReceiptUrl || null)}
+                          className="bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-xs inline-block"
+                        >
+                          View Payment Receipt
+                        </button>
+                      )}
+                    </div>
+                  ) : customer?.pendingAdvancePlanType ? (
+                    <div className="bg-blue-50 border border-blue-200 rounded-2xl p-6 mb-6 text-center space-y-3">
+                      <div className="text-3xl">⏳</div>
+                      <div className="font-heading font-black text-brand-blue text-lg">Plan Activation Pending</div>
+                      <div className="text-xs text-brand-dark">
+                        Your payment receipt for the <strong className="font-bold">{customer.pendingAdvancePlanType === '1-year' ? '1-Year' : '1-Month'} Prepaid Plan</strong> has been submitted and is awaiting admin verification.
+                      </div>
+                      {customer.pendingAdvanceReceiptUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setPreviewReceiptUrl(customer.pendingAdvanceReceiptUrl || null)}
+                          className="bg-white border border-blue-300 text-brand-blue hover:bg-blue-50 px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-xs inline-block"
+                        >
+                          View Submitted Receipt
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-8">
+                      {/* 1-Month Plan Card */}
+                      <div className={`border-2 rounded-3xl p-6 flex flex-col justify-between transition-all ${selectedPlanToBuy === '1-month' ? 'border-[#0a6ed1] bg-[#e8f3ff]/50 shadow-md ring-2 ring-[#0a6ed1]/20' : 'border-brand-border bg-white hover:border-brand-blue/30'}`}>
+                        <div>
+                          <div className="flex justify-between items-start mb-3">
+                            <span className="badge badge-loyal text-xs py-1 px-3">Most Popular</span>
+                            <span className="text-2xl">💧</span>
+                          </div>
+                          <h4 className="font-heading text-lg font-bold text-brand-dark mb-1">1-Month Advance Plan</h4>
+                          <div className="text-xs text-brand-gray mb-4">Full coverage for 30 days of water deliveries.</div>
+                          <div className="font-heading font-black text-3xl text-[#0a6ed1] mb-4">
+                            ₱950 <span className="text-xs font-normal text-brand-gray">/ month</span>
+                          </div>
+                          <ul className="space-y-2 text-xs text-brand-dark mb-6">
+                            <li className="flex items-center gap-2">✓ ₱0.00 delivery amount due on all orders</li>
+                            <li className="flex items-center gap-2">✓ Priority delivery scheduling</li>
+                            <li className="flex items-center gap-2">✓ Automatic coverage tracking</li>
+                          </ul>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedPlanToBuy('1-month');
+                            setShowPlanGcashModal(true);
+                          }}
+                          className="w-full py-3 rounded-xl bg-[#0a6ed1] hover:bg-[#085ab3] text-white font-bold text-xs shadow-md transition-all"
+                        >
+                          Select & Pay via GCash →
+                        </button>
+                      </div>
+
+                      {/* 1-Year Plan Card */}
+                      <div className={`border-2 rounded-3xl p-6 flex flex-col justify-between transition-all ${selectedPlanToBuy === '1-year' ? 'border-[#0a6ed1] bg-[#e8f3ff]/50 shadow-md ring-2 ring-[#0a6ed1]/20' : 'border-brand-border bg-white hover:border-brand-blue/30'}`}>
+                        <div>
+                          <div className="flex justify-between items-start mb-3">
+                            <span className="badge badge-paid text-xs py-1 px-3">Best Value Save 15%</span>
+                            <span className="text-2xl">⭐</span>
+                          </div>
+                          <h4 className="font-heading text-lg font-bold text-brand-dark mb-1">1-Year Advance Plan</h4>
+                          <div className="text-xs text-brand-gray mb-4">Full year coverage for 365 days of uninterrupted service.</div>
+                          <div className="font-heading font-black text-3xl text-[#0a6ed1] mb-4">
+                            ₱10,000 <span className="text-xs font-normal text-brand-gray">/ year</span>
+                          </div>
+                          <ul className="space-y-2 text-xs text-brand-dark mb-6">
+                            <li className="flex items-center gap-2">✓ ₱0.00 delivery amount due all year</li>
+                            <li className="flex items-center gap-2">✓ VIP priority scheduling & support</li>
+                            <li className="flex items-center gap-2">✓ Maximum savings & zero hassle</li>
+                          </ul>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedPlanToBuy('1-year');
+                            setShowPlanGcashModal(true);
+                          }}
+                          className="w-full py-3 rounded-xl bg-[#0a6ed1] hover:bg-[#085ab3] text-white font-bold text-xs shadow-md transition-all"
+                        >
+                          Select & Pay via GCash →
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : profileSubTab === 'support' ? (
               <div className="space-y-6">
                 {/* Direct Contact Card */}
                 <div className="bg-gradient-to-br from-[#0a6ed1] to-[#00a896] text-white p-6 sm:p-8 rounded-3xl shadow-md">
@@ -1619,6 +1781,41 @@ export default function CustomerPortal() {
                     <div className="flex gap-3 pt-4">
                       <button onClick={handleEditProfileSave} className="btn btn-primary flex-1">Save Profile</button>
                       <button onClick={() => setIsEditingProfile(false)} className="btn btn-secondary flex-1">Cancel</button>
+                    </div>
+                  )}
+
+                  {/* Active Subscription / Advance Payment Card */}
+                  {customer.advancePlanExpiration && customer.advancePlanExpiration > Date.now() && (
+                    <div className="p-5 rounded-2xl bg-amber-50 border border-amber-200 shadow-sm space-y-3">
+                      <div className="flex justify-between items-center">
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-2xl">⭐</span>
+                          <div>
+                            <div className="text-xs font-black text-amber-800 uppercase tracking-wider">Prepaid Plan Active</div>
+                            <div className="font-heading font-bold text-amber-900 text-base">
+                              {customer.advancePlanType === '1-year' ? '1-Year Advance Paid Plan' : '1-Month Advance Paid Plan'}
+                            </div>
+                          </div>
+                        </div>
+                        {customer.advanceReceiptUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewReceiptUrl(customer.advanceReceiptUrl || null)}
+                            className="bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shadow-xs"
+                          >
+                            View Receipt
+                          </button>
+                        )}
+                      </div>
+                      <div className="text-xs text-amber-800 flex flex-col sm:flex-row justify-between gap-1 pt-2 border-t border-amber-200/60 font-medium">
+                        <span>Coverage: {new Date(customer.advancePlanStart || Date.now()).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })} — {new Date(customer.advancePlanExpiration).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                        <span className="font-bold text-[#2e7d32]">✓ Delivery Amount: ₱0.00 (Prepaid)</span>
+                      </div>
+                      {customer.advancePlanExpiration - Date.now() < 7 * 24 * 60 * 60 * 1000 && (
+                        <div className="bg-red-50 border border-red-200 text-red-700 p-2.5 rounded-xl text-xs font-semibold">
+                          ⚠️ Your prepaid plan is expiring soon on {new Date(customer.advancePlanExpiration).toLocaleDateString()}. Please renew with admin.
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -2005,9 +2202,7 @@ export default function CustomerPortal() {
           </div>
 
           <p className="text-xs text-brand-gray mb-6 leading-relaxed">
-            {gcashModalTarget === 'balance'
-              ? 'Please scan the large QR code below using your GCash app or send the exact outstanding balance to the GCash number. Once paid, upload or take a photo of your payment receipt screenshot to submit for admin confirmation.'
-              : 'Please scan the large QR code below using your GCash app or send the exact amount to the GCash number. Once paid, upload or take a photo of your payment receipt screenshot.'}
+            Take a Screenshot and upload it to the gcash
           </p>
 
           {/* Details & Large Scannable QR Code */}
@@ -2188,6 +2383,138 @@ export default function CustomerPortal() {
               className="px-5 py-2.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors"
             >
               Close
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {/* GCash Plan Payment Modal */}
+    {showPlanGcashModal && (
+      <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 overflow-y-auto">
+        <div className="bg-white rounded-3xl border border-brand-border p-6 sm:p-8 max-w-lg w-full shadow-2xl animate-in fade-in zoom-in duration-200 my-8">
+          <div className="flex justify-between items-center mb-4">
+            <div className="flex items-center gap-2">
+              <span className="text-2xl">📱</span>
+              <h3 className="font-heading text-xl font-black text-brand-dark">
+                Pay {selectedPlanToBuy === '1-year' ? '1-Year (₱10,000)' : '1-Month (₱950)'} Plan via GCash
+              </h3>
+            </div>
+            <button 
+              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 font-bold transition-colors"
+              onClick={() => setShowPlanGcashModal(false)}
+            >
+              ×
+            </button>
+          </div>
+
+          <p className="text-xs text-brand-gray mb-6 leading-relaxed">
+            Take a Screenshot and upload it to the gcash. Please send the exact amount to the GCash number or scan the QR code below.
+          </p>
+
+          <div className="bg-[#f4f7fb] p-5 rounded-2xl border border-brand-border mb-6 text-center space-y-4">
+            {settings.qrCodeUrl ? (
+              <div className="bg-white p-4 rounded-2xl border border-brand-border shadow-xs inline-block mx-auto">
+                <img src={settings.qrCodeUrl} alt="GCash QR Code" className="w-64 h-64 sm:w-72 sm:h-72 object-contain mx-auto rounded-xl" />
+              </div>
+            ) : (
+              <div className="bg-amber-50 border border-amber-200 text-amber-800 p-6 rounded-2xl text-xs font-semibold">
+                ⚠️ No QR code uploaded by admin yet. Please send payment to the number below.
+              </div>
+            )}
+
+            <div className="bg-white p-4 rounded-xl border border-brand-border text-left space-y-1.5 text-xs sm:text-sm">
+              <div className="flex justify-between">
+                <span className="text-brand-gray">Account Name:</span>
+                <span className="font-bold text-brand-dark">{settings.gcashName || 'Aqua Gel Water Station'}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-brand-gray">GCash Number:</span>
+                <span className="font-bold text-brand-blue font-mono text-sm">{settings.gcashNumber || '09171234567'}</span>
+              </div>
+              <div className="flex justify-between pt-2 border-t border-brand-border font-black text-base text-brand-dark">
+                <span>Plan Amount:</span>
+                <span className="text-[#0a6ed1]">₱{formatCurrency(selectedPlanToBuy === '1-year' ? 10000 : 950)}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Upload or Take Photo Section */}
+          <div className="space-y-3 mb-6">
+            <label className="block text-xs font-bold text-brand-dark uppercase tracking-wider">
+              Attach Payment Receipt / Screenshot <span className="text-red-500">*</span>
+            </label>
+
+            {planReceiptUrl && (
+              <div className="relative w-fit mx-auto mb-2">
+                <img src={planReceiptUrl} alt="Plan Receipt Preview" className="w-32 h-32 object-cover rounded-2xl border-2 border-brand-blue shadow-md" />
+                <button
+                  type="button"
+                  onClick={() => setPlanReceiptUrl('')}
+                  className="absolute -top-2 -right-2 bg-red-600 text-white rounded-full w-6 h-6 text-xs font-bold flex items-center justify-center shadow-md hover:bg-red-700 transition-colors"
+                >
+                  ×
+                </button>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="flex items-center justify-center gap-2 p-3 bg-white border-2 border-dashed border-brand-border hover:border-brand-blue rounded-2xl cursor-pointer text-xs font-bold text-brand-dark transition-colors shadow-xs">
+                <span>📁 Upload File / Screenshot</span>
+                <input 
+                  type="file" 
+                  accept="image/*"
+                  className="hidden"
+                  onChange={e => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      const reader = new FileReader();
+                      reader.onloadend = () => {
+                        setPlanReceiptUrl(reader.result as string);
+                      };
+                      reader.readAsDataURL(file);
+                    }
+                  }}
+                />
+              </label>
+
+              <label className="flex items-center justify-center gap-2 p-3 bg-white border-2 border-dashed border-brand-border hover:border-brand-blue rounded-2xl cursor-pointer text-xs font-bold text-brand-dark transition-colors shadow-xs">
+                <span>📸 Take Photo (Camera)</span>
+                <input 
+                  type="file" 
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={e => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      const reader = new FileReader();
+                      reader.onloadend = () => {
+                        setPlanReceiptUrl(reader.result as string);
+                      };
+                      reader.readAsDataURL(file);
+                    }
+                  }}
+                />
+              </label>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => setShowPlanGcashModal(false)}
+              className="w-full py-3.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!planReceiptUrl}
+              onClick={handleConfirmPlanPayment}
+              className="w-full py-3.5 rounded-full bg-[#0a6ed1] hover:bg-[#085ab3] text-white font-black text-xs shadow-md hover:shadow-lg disabled:opacity-50 transition-all"
+            >
+              Confirm & Submit Plan →
             </button>
           </div>
         </div>

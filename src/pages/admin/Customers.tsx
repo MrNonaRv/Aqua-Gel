@@ -12,6 +12,8 @@ export default function Customers() {
   const [viewCust, setViewCust] = useState<Customer | null>(null);
   const [adjAmount, setAdjAmount] = useState('');
   const [viewReceiptUrl, setViewReceiptUrl] = useState<string | null>(null);
+  const [assignPlanType, setAssignPlanType] = useState<'1-month' | '1-year'>('1-month');
+  const [assignReceiptUrl, setAssignReceiptUrl] = useState('');
 
   const filtered = customers.filter(c => {
     if (search && !c.name.toLowerCase().includes(search.toLowerCase())) return false;
@@ -235,6 +237,194 @@ export default function Customers() {
                       </div>
                     </div>
                   )}
+
+                  {/* Pending Prepaid Plan Verification Card */}
+                  {viewCust.pendingAdvancePlanType && (
+                    <div className="mb-5 p-4 bg-amber-50 border border-amber-200 rounded-2xl shadow-xs">
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="text-xs font-bold text-amber-950 uppercase tracking-wider flex items-center gap-1.5">
+                          <span>⭐</span> Pending Prepaid Plan ({viewCust.pendingAdvancePlanType === '1-year' ? '1-Year ₱10,000' : '1-Month ₱950'})
+                        </div>
+                        {viewCust.pendingAdvanceReceiptUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setViewReceiptUrl(viewCust.pendingAdvanceReceiptUrl || null)}
+                            className="text-xs bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 px-3 py-1 rounded-lg font-bold shadow-xs transition-colors"
+                          >
+                            View Receipt
+                          </button>
+                        )}
+                      </div>
+                      <div className="text-xs text-amber-900 mb-3">
+                        The customer submitted a payment receipt for the <strong className="font-bold">{viewCust.pendingAdvancePlanType === '1-year' ? '1-Year' : '1-Month'} Prepaid Plan</strong>.
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const now = Date.now();
+                            const durationDays = viewCust.pendingAdvancePlanType === '1-year' ? 365 : 30;
+                            const expiration = now + (durationDays * 24 * 60 * 60 * 1000);
+                            const updated: Customer = {
+                              ...viewCust,
+                              advancePlanType: viewCust.pendingAdvancePlanType,
+                              advancePlanStart: now,
+                              advancePlanExpiration: expiration,
+                              advanceReceiptUrl: viewCust.pendingAdvanceReceiptUrl || viewCust.advanceReceiptUrl,
+                              pendingAdvancePlanType: undefined,
+                              pendingAdvanceReceiptUrl: undefined
+                            };
+                            setCustomers(customers.map(c => c.id === viewCust.id ? updated : c));
+                            setViewCust(updated);
+                          }}
+                          className="btn btn-primary flex-1 text-xs py-2.5 bg-brand-green hover:bg-emerald-600 border-none font-bold"
+                        >
+                          ✓ Confirm & Activate Prepaid Plan
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated: Customer = {
+                              ...viewCust,
+                              pendingAdvancePlanType: undefined,
+                              pendingAdvanceReceiptUrl: undefined
+                            };
+                            setCustomers(customers.map(c => c.id === viewCust.id ? updated : c));
+                            setViewCust(updated);
+                          }}
+                          className="btn btn-secondary text-xs py-2.5 text-brand-red hover:bg-red-50 border-brand-red/30"
+                        >
+                          Decline
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Advance Payment / Prepaid Subscription Plan Management */}
+                  <div className="mb-6 p-4 bg-slate-50 rounded-2xl border border-slate-200 shadow-xs">
+                    <div className="font-bold text-xs uppercase tracking-wider text-slate-800 mb-2 flex items-center justify-between">
+                      <span>⭐ Advance Payment / Prepaid Plan</span>
+                      {viewCust.advancePlanExpiration && viewCust.advancePlanExpiration > Date.now() ? (
+                        <span className="badge badge-paid text-[10px]">Active</span>
+                      ) : (
+                        <span className="badge badge-unpaid text-[10px]">Inactive</span>
+                      )}
+                    </div>
+
+                    {viewCust.advancePlanExpiration && viewCust.advancePlanExpiration > Date.now() ? (
+                      <div className="mb-3 text-xs space-y-1.5 bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
+                        <div className="flex justify-between font-bold">
+                          <span>Plan Type:</span>
+                          <span className="text-brand-blue">{viewCust.advancePlanType === '1-year' ? '1-Year Paid Plan' : '1-Month Paid Plan'}</span>
+                        </div>
+                        <div className="flex justify-between text-slate-600">
+                          <span>Valid Until:</span>
+                          <span className="font-semibold text-slate-800">{new Date(viewCust.advancePlanExpiration).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                        </div>
+                        {viewCust.advanceReceiptUrl && (
+                          <div className="pt-2 flex justify-between items-center border-t border-slate-100">
+                            <span className="text-slate-500 font-medium">Payment Receipt:</span>
+                            <button
+                              type="button"
+                              onClick={() => setViewReceiptUrl(viewCust.advanceReceiptUrl || null)}
+                              className="text-xs text-brand-blue font-bold underline hover:text-brand-blue-dark"
+                            >
+                              View Receipt ↗
+                            </button>
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated: Customer = {
+                              ...viewCust,
+                              advancePlanType: undefined,
+                              advancePlanStart: undefined,
+                              advancePlanExpiration: undefined,
+                              advanceReceiptUrl: undefined
+                            };
+                            setCustomers(customers.map(c => c.id === viewCust.id ? updated : c));
+                            setViewCust(updated);
+                          }}
+                          className="mt-3 w-full btn btn-sm bg-red-50 text-red-600 hover:bg-red-100 text-xs font-bold border border-red-200"
+                        >
+                          Revoke / Remove Plan
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setAssignPlanType('1-month')}
+                            className={`py-2 px-3 rounded-xl text-xs font-bold transition-all ${assignPlanType === '1-month' ? 'bg-brand-blue text-white shadow-xs' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'}`}
+                          >
+                            1-Month Plan
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAssignPlanType('1-year')}
+                            className={`py-2 px-3 rounded-xl text-xs font-bold transition-all ${assignPlanType === '1-year' ? 'bg-brand-blue text-white shadow-xs' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'}`}
+                          >
+                            1-Year Plan
+                          </button>
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">Attach Payment Receipt / Screenshot</label>
+                          {assignReceiptUrl && (
+                            <div className="relative w-fit mb-2">
+                              <img src={assignReceiptUrl} alt="Advance Plan Receipt" className="w-20 h-20 object-cover rounded-xl border border-brand-blue shadow-xs" />
+                              <button
+                                type="button"
+                                onClick={() => setAssignReceiptUrl('')}
+                                className="absolute -top-1.5 -right-1.5 bg-red-600 text-white rounded-full w-5 h-5 text-[10px] font-bold flex items-center justify-center"
+                              >
+                                ×
+                              </button>
+                            </div>
+                          )}
+                          <input 
+                            type="file" 
+                            accept="image/*"
+                            className="form-control text-xs py-1.5 w-full file:mr-2 file:py-0.5 file:px-2 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-brand-blue/10 file:text-brand-blue"
+                            onChange={e => {
+                              const file = e.target.files?.[0];
+                              if (file) {
+                                const reader = new FileReader();
+                                reader.onloadend = () => {
+                                  setAssignReceiptUrl(reader.result as string);
+                                };
+                                reader.readAsDataURL(file);
+                              }
+                            }}
+                          />
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const now = Date.now();
+                            const durationDays = assignPlanType === '1-year' ? 365 : 30;
+                            const expiration = now + (durationDays * 24 * 60 * 60 * 1000);
+                            const updated: Customer = {
+                              ...viewCust,
+                              advancePlanType: assignPlanType,
+                              advancePlanStart: now,
+                              advancePlanExpiration: expiration,
+                              advanceReceiptUrl: assignReceiptUrl || undefined
+                            };
+                            setCustomers(customers.map(c => c.id === viewCust.id ? updated : c));
+                            setViewCust(updated);
+                            setAssignReceiptUrl('');
+                          }}
+                          className="w-full btn btn-primary text-xs py-2.5 font-bold shadow-xs"
+                        >
+                          Grant {assignPlanType === '1-year' ? '1-Year' : '1-Month'} Prepaid Plan
+                        </button>
+                      </div>
+                    )}
+                  </div>
 
                   <div className="flex flex-col gap-2 text-sm text-brand-gray mb-6">
                     <div className="flex items-start gap-2"><MapPin size={16} className="mt-0.5 shrink-0" /> {viewCust.address}</div>
